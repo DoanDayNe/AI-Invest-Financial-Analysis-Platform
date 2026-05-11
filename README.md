@@ -1,24 +1,24 @@
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" alt="AI Financial Auditor Banner" width="1200" height="475" />
-  <h1>🤖 AI Financial Auditor (Trợ Lý Kiểm Toán Tự Động)</h1>
-  <p><i>Phân tích Báo cáo Tài chính tự động hóa 100% bằng sức mạnh của AI.</i></p>
+  <img src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" alt="AI Invest Banner" width="1200" height="475" />
+  <h1>🤖 AI Invest - Financial Statements Analysis</h1>
+  <p><i>Hệ thống tự động hóa quá trình Phân tích Báo cáo Tài chính bằng sức mạnh của AI.</i></p>
 </div>
 
 ---
 
 ## 💡 Giới thiệu (Overview)
 
-**AI Financial Auditor** là một ứng dụng Web thông minh được thiết kế để tự động hóa hoàn toàn quy trình phân tích Báo cáo Tài chính doanh nghiệp. Hệ thống giải quyết bài toán nan giải trong ngành tài chính: chuyển đổi hàng giờ đồng hồ đọc tài liệu thủ công thành một quy trình tinh gọn chỉ mất chưa tới 1 phút.
+**AI Invest** là một nền tảng Web thông minh cung cấp tính năng **Financial Statements Analysis** nhằm tự động hóa hoàn toàn quy trình bóc tách và phân tích dữ liệu tài chính doanh nghiệp. Hệ thống giải quyết bài toán nan giải trong ngành đầu tư: chuyển đổi hàng giờ đồng hồ đọc tài liệu thủ công thành một quy trình tinh gọn chỉ mất chưa tới 1 phút.
 
-Được xây dựng dựa trên kiến trúc **"Two-Brain AI" (2 luồng AI độc lập)**, kết hợp sức mạnh của **Google Gemini 2.5 Flash** và thuật toán tiền xử lý cục bộ (Local PDF Parsing), ứng dụng không chỉ bóc tách số liệu xuất sắc mà còn đóng vai trò như một Kiểm toán viên ảo truy quét rủi ro.
+Được xây dựng dựa trên kiến trúc **"Two-Brain AI" (2 luồng AI độc lập)**, kết hợp sức mạnh của **Google Gemini 2.5 Flash** và thuật toán tiền xử lý cục bộ (Local PDF Parsing), ứng dụng không chỉ bóc tách số liệu xuất sắc mà còn hỗ trợ đắc lực trong việc rà soát rủi ro tài chính chuyên sâu.
 
 ## ✨ Tính năng Nổi bật (Key Features)
 
 - 📄 **Hybrid PDF Parsing:** Chấp mọi định dạng từ PDF Text chuẩn (sử dụng Heuristics cắt chính xác 3 trang bảng biểu giúp giảm 98% token) cho đến PDF bản Scan đóng dấu (Native OCR Fallback).
-- 📊 **Dynamic Sheets:** Tự động nhận diện cấu trúc báo cáo của từng công ty, lọc bỏ mã số rườm rà, chuẩn hóa định dạng số kế toán Việt Nam (`9.000.000.000`), cho phép chỉnh sửa trực tiếp trên giao diện.
-- 🕵️ **Kẻ Bóc Phốt Thuyết Minh:** Không chỉ đọc số, AI sẽ quét phần *Thuyết minh Báo cáo Tài chính* để truy vết 6 nhóm rủi ro trọng yếu (Giao dịch sân sau, thủ thuật khấu hao, nợ tiềm tàng, v.v.).
-- 📈 **Deep Financial Analysis:** AI tự động đối chiếu chéo số liệu Bảng và rủi ro Thuyết minh để đưa ra Báo cáo suy luận chiến lược đầu tư. Trực quan hóa dữ liệu bằng biểu đồ Recharts.
-- 📥 **Export to Excel:** Xuất dữ liệu đã làm sạch sang định dạng `.xlsx` với chuẩn Number của Excel để người dùng thực hiện tính toán chuyên sâu.
+- 📊 **Dynamic Sheets:** T tự động nhận diện cấu trúc báo cáo của từng công ty, lọc bỏ mã số rườm rà, chuẩn hóa định dạng số kế toán Việt Nam (`9.000.000.000`), cho phép chỉnh sửa trực tiếp trên giao diện.
+- 🕵️ **Phân tích Rủi ro Thuyết minh:** Không chỉ đọc số, luồng AI chuyên sâu sẽ quét phần *Thuyết minh Báo cáo Tài chính* để rà soát 6 nhóm rủi ro trọng yếu (Giao dịch với bên liên quan, thay đổi chính sách kế toán, nợ tiềm tàng, v.v.).
+- 📈 **Deep Financial Analysis:** Tự động đối chiếu chéo số liệu Bảng và rủi ro Thuyết minh để đưa ra Báo cáo suy luận chiến lược đầu tư. Trực quan hóa dữ liệu bằng biểu đồ Recharts.
+- 📥 **Export to Excel:** Xuất dữ liệu đã làm sạch sang định dạng `.xlsx` với chuẩn Number của Excel để người dùng thực hiện tính toán tài chính chuyên sâu.
 
 ## 🚀 Cài đặt & Chạy ứng dụng (Getting Started)
 
@@ -51,4 +51,4 @@
 - **AI Core:** Google Gen AI SDK (`@google/genai` - Gemini 2.5 Flash)
 
 ---
-*Dự án được xây dựng nhằm mục đích phi thương mại, giúp tối ưu hóa công việc phân tích dữ liệu tài chính.*
+*Dự án AI Invest được xây dựng nhằm mục đích tối ưu hóa công việc phân tích dữ liệu tài chính cho các nhà đầu tư.*
