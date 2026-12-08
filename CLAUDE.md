@@ -1,0 +1,51 @@
+# AI Invest - Financial Statements Analysis
+
+## What this project is
+A web app that reads Vietnamese company financial statements (VAS format, PDF) and produces cleaned tables, financial ratios, accounting-risk flags and a written analysis. Owner: Nguyen Khac Doan (FTU, CFA Level I candidate). The project is also a CV portfolio piece for corporate banking, funds and IB roles, so financial correctness and explainability matter more than features.
+
+## Stack
+- React 19 + Vite + TypeScript, Tailwind, Recharts
+- `pdfjs-dist` for PDF parsing (`src/utils/pdfParser.ts`), `exceljs` for export
+- Google Gemini 2.5 Flash via `@google/genai`, called only from `server/index.ts` (Express)
+- Deterministic engine in `src/finance/`: `parse.ts`, `mapper.ts` (VAS codes), `checks.ts` (accounting identities), `ratios.ts`
+- UI in `src/components/FinancialAnalysis.tsx`; browser calls `/api/generate` through `src/lib/gemini.ts`
+
+## Commands
+- Install: `npm install`
+- Run: `npm run dev` (Express + Vite middleware, http://localhost:3000)
+- Tests: `npm test` (Vitest, `src/finance/__tests__`)
+- Type check: `npm run lint`
+- Production: `npm run build && npm start`
+- API key goes in `.env.local` as `GEMINI_API_KEY`. Never commit it.
+
+## Core design rules
+1. The LLM only does two things: extract numbers from statements, and write qualitative commentary. Every ratio, score and check is computed in TypeScript code, never by the LLM.
+2. Keep the VAS line codes ("Ma so") during extraction. They are the key for mapping to a canonical schema (e.g. 270 Total assets, 440 Total liabilities and equity, 10 Net revenue, 60 Profit after tax, cash flow code 02 Depreciation).
+3. Every extraction must pass accounting identity checks before analysis runs. A failed check must point to the exact line that is off.
+4. Units: store raw VND internally; format only at display time.
+5. Any formula must cite its source in a code comment (e.g. Beneish 1999, Altman Z''-score for emerging markets).
+6. The Gemini API key must not be exposed in the browser bundle. Calls go through a small server endpoint.
+
+## Roadmap
+### P0 - Credibility (do first)
+- [x] Canonical VAS schema + mapper from extracted rows (by Ma so)
+- [x] Deterministic ratio engine (liquidity, efficiency, profitability, leverage)
+- [x] Accounting identity checks: 270 = 440; subtotals (100 = 110+120+130+140+150, etc.); gross profit = net revenue - COGS; cash flow: net cash flow + opening cash + FX effect = closing cash = balance sheet code 110
+- [x] Move Gemini calls server-side (express), remove unused deps (`better-sqlite3`), rename package from `react-example`
+- [x] English README with architecture diagram and screenshots
+
+Note: the current test fixture is synthetic. Adding a fixture from a real, public audited report is still open.
+
+### P1 - Financial depth
+- [ ] Credit module: Net debt/EBITDA, interest coverage, DSCR, cash conversion cycle (DSO/DIO/DPO), Altman Z''-score (EM). Output structured like a credit proposal: business, financials, repayment capacity, collateral (from notes), risks
+- [ ] Forensic module: Beneish M-score (current vs prior year columns), Sloan accruals ratio, CFO/net income, receivables growth vs revenue growth, "Phai thu khac" and construction-in-progress share of total assets
+- [ ] Notes review (LLM) stays qualitative and is clearly labelled as AI commentary
+
+### P2 - Evidence
+- [ ] Ground-truth set of 15-20 manually verified reports; measure field-level extraction accuracy
+- [ ] (Later) Backtest flags against large pre/post-audit profit differences and qualified audit opinions on HOSE-listed firms
+
+## Working style
+- Small, reviewable commits. Explain financial logic in plain terms in PR descriptions.
+- Add unit tests for every formula and identity check (use a fixture built from one real, public report).
+- Do not invent financial data. If a line item is missing, return null and surface it in the UI.

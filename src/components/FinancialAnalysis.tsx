@@ -1,6 +1,10 @@
-import { useState } from 'react';
-import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download } from 'lucide-react';
-import { GoogleGenAI, Type } from '@google/genai';
+import { useMemo, useState } from 'react';
+import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download, ShieldCheck, ShieldAlert, Calculator } from 'lucide-react';
+import { generateContent, Type } from '../lib/gemini';
+import { mapStatements } from '../finance/mapper';
+import { runChecks, summarizeChecks } from '../finance/checks';
+import { buildChartData, computeRatios, formatRatio } from '../finance/ratios';
+import type { ExtractedData } from '../finance/types';
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import ExcelJS from 'exceljs';
@@ -8,17 +12,10 @@ import { saveAs } from 'file-saver';
 
 type AppState = 'upload' | 'verification' | 'result';
 
-type DynamicSheet = {
-  sheetName: string;
-  headers: string[];
-  rows: { indentLevel: number; cells: string[] }[];
-};
+// Tab keys: `sheet-<index>`, 'ratios', 'checks', 'notes'
+type TabKey = string;
 
-type ExtractedData = {
-  companyName: string;
-  dynamicSheets: DynamicSheet[];
-  summaryCharts?: any;
-};
+const STMT_SHEET_LABEL: Record<string, string> = { bs: 'CĐKT', is: 'KQKD', cf: 'LCTT' };
 
 export default function FinancialAnalysis() {
   const [appState, setAppState] = useState<AppState>('upload');
@@ -32,7 +29,23 @@ export default function FinancialAnalysis() {
   const [result, setResult] = useState<string | null>(null);
   const [notesSummary, setNotesSummary] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState<TabKey>('sheet-0');
+
+  // Deterministic engine: recomputed on every edit, so checks update live.
+  const statements = useMemo(() => mapStatements(extractedData), [extractedData]);
+  const checks = useMemo(() => runChecks(statements), [statements]);
+  const checkSummary = useMemo(() => summarizeChecks(checks), [checks]);
+  const failedChecks = useMemo(() => checks.filter((c) => c.status === 'fail'), [checks]);
+  const ratios = useMemo(() => computeRatios(statements), [statements]);
+  const chartData = useMemo(() => buildChartData(statements), [statements]);
+  /** `${sheetIndex}:${rowIndex}` of every line that is the target of a failed check. */
+  const failedRows = useMemo(() => {
+    const set = new Set<string>();
+    failedChecks.forEach((c) => {
+      if (c.target.sheetIndex !== undefined && c.target.rowIndex !== undefined) set.add(`${c.target.sheetIndex}:${c.target.rowIndex}`);
+    });
+    return set;
+  }, [failedChecks]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -42,7 +55,7 @@ export default function FinancialAnalysis() {
       setError(null);
       setExtractedData(null);
       setAppState('upload');
-      setActiveTab(0);
+      setActiveTab('sheet-0');
       
       const reader = new FileReader();
       reader.onload = () => {
@@ -81,28 +94,25 @@ export default function FinancialAnalysis() {
         imagesToExtract = [{ inlineData: { data: base64File, mimeType: file.type } }];
       }
 
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
       let prompt = `Bạn là một hệ thống trích xuất dữ liệu tài chính chính xác tuyệt đối. 
 Nhiệm vụ của bạn là đọc hình ảnh/tài liệu báo cáo tài chính và trích xuất số liệu thành bảng biểu JSON.
 Mỗi công ty có cấu trúc báo cáo riêng.
 YÊU CẦU QUAN TRỌNG:
-1. Bóc tách "companyName" (Tên công ty).
-2. Hãy "clone" y hệt báo cáo tài chính trong ảnh thành mảng \`dynamicSheets\`.
-3. TUYỆT ĐỐI BỎ QUA cột "Thuyết minh" và "Mã số". Cột "Chỉ tiêu" chỉ chứa tên khoản mục, KHÔNG được chứa các công thức mã số như (100 = 110 + 120 + 130). Ví dụ: Thay vì "Tài sản ngắn hạn (100 = 110 + 120)", chỉ ghi "Tài sản ngắn hạn". Lược bỏ toàn bộ đoạn công thức trong ngoặc đó đi.
+1. Bóc tách "companyName" (Tên công ty) và "unit" (Đơn vị tính in trên báo cáo, ví dụ "VND", "triệu VND").
+2. Hãy "clone" y hệt báo cáo tài chính trong ảnh thành mảng \`dynamicSheets\`, mỗi bảng gán \`sheetType\` là "balance_sheet", "income_statement", "cash_flow" hoặc "other".
+3. MÃ SỐ: Với MỖI dòng, ghi Mã số của dòng đó (ví dụ "110", "270", "01", "20") vào trường \`code\`. Nếu dòng không có mã số thì để chuỗi rỗng. KHÔNG đưa Mã số và cột "Thuyết minh" vào \`cells\` hay \`headers\`: \`cells\` chỉ gồm tên khoản mục rồi đến các cột số liệu, theo đúng thứ tự cột trên báo cáo (kỳ này trước, kỳ trước sau). Cột "Chỉ tiêu" chỉ chứa tên khoản mục, KHÔNG chứa công thức như (100 = 110 + 120 + 130). Ví dụ: thay vì "Tài sản ngắn hạn (100 = 110 + 120)", chỉ ghi "Tài sản ngắn hạn".
 4. PHÂN CẤP CẤU TRÚC (indentLevel): Cực kỳ quan trọng để giao diện hiển thị đúng. Gán \`indentLevel\` (0, 1, hoặc 2) dựa trên quy tắc sau:
    - Báo cáo Kết quả Kinh doanh: CHỈ gán Cấp 0 (in đậm) cho các mốc lợi nhuận chính (VD: Doanh thu thuần, Lợi nhuận gộp, Lợi nhuận thuần từ HĐKD, Tổng LN trước thuế, Lợi nhuận sau thuế). Các khoản mục chi tiết (Doanh thu bán hàng, Giá vốn, Chi phí tài chính, Chi phí bán hàng, Chi phí quản lý...) BẮT BUỘC gán Cấp 1 hoặc 2.
    - Bảng Cân đối kế toán: Cấp 0 cho TÀI SẢN NGẮN HẠN, DÀI HẠN, NỢ PHẢI TRẢ, VỐN CSH. Cấp 1 cho mục con (Tiền và các khoản tương đương tiền), Cấp 2 cho chi tiết (Tiền).
    - Báo cáo Lưu chuyển Tiền tệ: CHỈ gán Cấp 0 cho 4 dòng cốt lõi: "Lưu chuyển tiền thuần từ hoạt động kinh doanh", "...từ hoạt động đầu tư", "...từ hoạt động tài chính", và BẮT BUỘC gán Cấp 0 cho dòng "Lưu chuyển tiền thuần trong năm/kỳ" để tách rời phần tổng kết cuối bảng. Các dòng thu/chi chi tiết bên trong BẮT BUỘC gán Cấp 1 hoặc 2.
-5. ĐỊNH DẠNG SỐ LIỆU TẠI DYNAMIC SHEETS: MỌI CON SỐ BẮT BUỘC PHẢI DÙNG DẤU CHẤM (.) ĐỂ PHÂN CÁCH HÀNG NGHÌN. Ví dụ: Phải xuất "9.000.000.000", tuyệt đối KHÔNG xuất "9000000000" hay "9 000 000 000". Nếu là số âm thì để trong ngoặc đơn "(9.000.000.000)".
-6. BẢNG CHỈ SỐ TÀI CHÍNH: HÃY TỰ ĐỘNG TÍNH TOÁN và sinh thêm một bảng thứ 4 có tên 'Chỉ số Tài chính' gồm các chỉ số quan trọng (Thanh toán, Hiệu suất, Sinh lời, Đòn bẩy) dựa trên dữ liệu bạn vừa bóc tách.
-7. BẢNG TÓM TẮT CHART (summaryCharts): Bóc tách các chỉ số cốt lõi vào \`summaryCharts\` để vẽ biểu đồ. Nếu thiếu, gán null hoặc 0. ĐƠN VỊ CỦA CÁC SỐ TRONG SUMMARY CHARTS BẮT BUỘC LÀ TỶ VNĐ. Ví dụ: Nếu doanh thu là 9.000.000.000 VNĐ, thì xuất số 9. Nếu là 9.500.000.000 thì xuất 9.5. TUYỆT ĐỐI KHÔNG xuất 9000000000.`;
+5. ĐỊNH DẠNG SỐ LIỆU TẠI DYNAMIC SHEETS: MỌI CON SỐ BẮT BUỘC PHẢI DÙNG DẤU CHẤM (.) ĐỂ PHÂN CÁCH HÀNG NGHÌN. Ví dụ: Phải xuất "9.000.000.000", tuyệt đối KHÔNG xuất "9000000000" hay "9 000 000 000". Nếu là số âm thì để trong ngoặc đơn "(9.000.000.000)". Chép đúng con số in trên báo cáo, KHÔNG tự quy đổi đơn vị.
+6. CHỈ trích xuất, KHÔNG tự tính chỉ số tài chính và KHÔNG thêm bảng nào không có trong báo cáo. Hệ thống sẽ tự tính và tự kiểm tra bằng code.`;
 
       if (userFeedback) {
         prompt += `\n\nCHÚ Ý! Người dùng đã phản hồi lỗi trong lần trích xuất trước: "${userFeedback}". Hãy đọc kỹ lại báo cáo và sửa sai theo phản hồi này.`;
       }
 
-      const response = await ai.models.generateContent({
+      const responseText = await generateContent({
         model: 'gemini-2.5-flash',
         contents: [
           {
@@ -119,6 +129,7 @@ YÊU CẦU QUAN TRỌNG:
             type: Type.OBJECT,
             properties: {
               companyName: { type: Type.STRING, description: "Tên đầy đủ của công ty được phân tích" },
+              unit: { type: Type.STRING, description: "Đơn vị tính in trên báo cáo, ví dụ 'VND' hoặc 'triệu VND'" },
               dynamicSheets: {
                 type: Type.ARRAY,
                 description: "Danh sách các bảng biểu lấy từ báo cáo tài chính gốc (Bỏ qua Thuyết minh).",
@@ -126,6 +137,7 @@ YÊU CẦU QUAN TRỌNG:
                   type: Type.OBJECT,
                   properties: {
                     sheetName: { type: Type.STRING, description: "Tên bảng (VD: Báo cáo Kết quả Kinh doanh)" },
+                    sheetType: { type: Type.STRING, enum: ["balance_sheet", "income_statement", "cash_flow", "other"], description: "Loại báo cáo" },
                     headers: { 
                       type: Type.ARRAY, 
                       items: { type: Type.STRING },
@@ -138,68 +150,14 @@ YÊU CẦU QUAN TRỌNG:
                         type: Type.OBJECT,
                         properties: {
                           indentLevel: { type: Type.INTEGER, description: "Mức độ thụt lề (0: Đề mục lớn/Tổng, 1: Mục con, 2: Chi tiết)." },
+                          code: { type: Type.STRING, description: "Mã số VAS của dòng (VD: '110', '01'). Chuỗi rỗng nếu không có." },
                           cells: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Các ô trong dòng, tương ứng với headers." }
                         },
-                        required: ["indentLevel", "cells"]
+                        required: ["indentLevel", "code", "cells"]
                       }
                     }
                   },
-                  required: ["sheetName", "headers", "rows"]
-                }
-              },
-              summaryCharts: {
-                type: Type.OBJECT,
-                description: "Dữ liệu tóm tắt CHỈ để vẽ biểu đồ (mapping từ báo cáo sang form chuẩn).",
-                properties: {
-                  revenueProfit: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        period: { type: Type.STRING },
-                        revenue: { type: Type.NUMBER },
-                        profit: { type: Type.NUMBER }
-                      },
-                      required: ["period", "revenue", "profit"]
-                    }
-                  },
-                  assets: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        period: { type: Type.STRING },
-                        shortTerm: { type: Type.NUMBER },
-                        longTerm: { type: Type.NUMBER }
-                      },
-                      required: ["period", "shortTerm", "longTerm"]
-                    }
-                  },
-                  liabilitiesAndEquity: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        period: { type: Type.STRING },
-                        liabilities: { type: Type.NUMBER },
-                        equity: { type: Type.NUMBER }
-                      },
-                      required: ["period", "liabilities", "equity"]
-                    }
-                  },
-                  cashFlow: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        period: { type: Type.STRING },
-                        cfo: { type: Type.NUMBER },
-                        cfi: { type: Type.NUMBER },
-                        cff: { type: Type.NUMBER }
-                      },
-                      required: ["period", "cfo", "cfi", "cff"]
-                    }
-                  }
+                  required: ["sheetName", "sheetType", "headers", "rows"]
                 }
               }
             },
@@ -208,7 +166,7 @@ YÊU CẦU QUAN TRỌNG:
         }
       });
 
-      const parsedResponse = JSON.parse(response.text || '{}');
+      const parsedResponse = JSON.parse(responseText || '{}');
       if (parsedResponse.dynamicSheets && parsedResponse.dynamicSheets.length > 0) {
         setExtractedData(parsedResponse);
 
@@ -244,17 +202,18 @@ YÊU CẦU ĐẦU RA:
           }
 
           try {
-            const notesResponse = await ai.models.generateContent({
+            const notesText = await generateContent({
               model: 'gemini-2.5-flash',
               contents: notesContents
             });
-            setNotesSummary(notesResponse.text || null);
+            setNotesSummary(notesText || null);
           } catch (e) {
             console.error("Notes extraction failed", e);
           }
         }
 
         setAppState('verification');
+        setActiveTab('sheet-0');
         setFeedback("");
       } else {
         throw new Error("Tài liệu của bạn không chứa các Bảng Báo cáo tài chính chuẩn, hoặc file bị mờ/nghiêng khiến AI không thể đọc được.");
@@ -274,20 +233,31 @@ YÊU CẦU ĐẦU RA:
     setError(null);
     
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
-      const prompt = `Bạn là một chuyên gia phân tích tài chính xuất sắc. Dưới đây là bảng số liệu tài chính của doanh nghiệp đã được người dùng đối soát chính xác 100%:
+      const ratioLines = ratios
+        .map((r) => `- ${r.name} (${r.formula}): ${r.values.map((v) => `${v.periodLabel}: ${formatRatio(v.value, r.unit)}`).join('; ')}`)
+        .join('\n');
+      const checkLines = failedChecks.length
+        ? failedChecks.map((c) => `- ${c.id} (${c.period === 'current' ? 'kỳ này' : 'kỳ trước'}): ${c.formula}; chênh lệch ${c.difference?.toLocaleString('vi-VN')}`).join('\n')
+        : '- Tất cả đẳng thức kế toán đã đối chiếu đều khớp.';
+
+      const prompt = `Bạn là một chuyên gia phân tích tài chính xuất sắc. Dưới đây là bảng số liệu tài chính của doanh nghiệp (đơn vị: ${statements.unitLabel}) đã được người dùng đối soát:
 
 \`\`\`json
 ${JSON.stringify(extractedData.dynamicSheets, null, 2)}
 \`\`\`
+
+[CHỈ SỐ TÀI CHÍNH ĐÃ ĐƯỢC TÍNH BẰNG CODE - DÙNG ĐÚNG CÁC SỐ NÀY, KHÔNG TỰ TÍNH LẠI]:
+${ratioLines}
+
+[KẾT QUẢ KIỂM TRA ĐẲNG THỨC KẾ TOÁN: ${checkSummary.pass}/${checkSummary.run} khớp]:
+${checkLines}
 
 [TÓM TẮT THUYẾT MINH RỦI RO]:
 ${notesSummary ? notesSummary : 'Không có dữ liệu thuyết minh'}
 
 **NHIỆM VỤ:**
 1. Đọc và hiểu kỹ cấu trúc báo cáo (Ngân hàng, BĐS, hay Sản xuất).
-2. Phân tích chi tiết sự biến động của các chỉ số tài chính cốt lõi giữa các năm.
+2. Phân tích sự biến động của các chỉ số tài chính cốt lõi giữa các năm, CHỈ dùng các chỉ số đã được tính sẵn ở trên. Nếu một chỉ số là N/A thì nói rõ là thiếu dữ liệu, không tự ước lượng. Nếu có đẳng thức kế toán không khớp, nêu rõ số liệu liên quan có thể chưa chính xác.
 3. Phân tích các RỦI RO tiềm ẩn từ TÓM TẮT THUYẾT MINH (Sân sau, Khấu hao, Tài sản đảm bảo, Nợ tiềm tàng). Đặc biệt ĐỐI CHIẾU số liệu ở Bảng với các rủi ro ở Thuyết minh để vạch trần bản chất.
 4. Trình bày bằng Markdown chuyên nghiệp theo cấu trúc: 
    - TỔNG QUAN
@@ -296,7 +266,7 @@ ${notesSummary ? notesSummary : 'Không có dữ liệu thuyết minh'}
 Không nhắc lại các con số khô khan thành bảng dài, đưa số liệu vào ngữ cảnh phân tích một cách mượt mà.`;
 
       // Sử dụng gemini-2.5-flash cho khả năng tư duy mới nhất theo yêu cầu
-      const response = await ai.models.generateContent({
+      const analysisText = await generateContent({
         model: 'gemini-2.5-flash',
         contents: [ prompt ],
         config: {
@@ -305,7 +275,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
         }
       });
 
-      setResult(response.text || 'Không thể tạo phân tích.');
+      setResult(analysisText || 'Không thể tạo phân tích.');
       setAppState('result');
     } catch (err: any) {
       console.error('Analysis error:', err);
@@ -340,6 +310,14 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
     });
   };
 
+  const updateCode = (sheetIdx: number, rowIdx: number, value: string) => {
+    setExtractedData((prev: any) => {
+      const newData = { ...prev };
+      newData.dynamicSheets[sheetIdx].rows[rowIdx].code = value;
+      return newData;
+    });
+  };
+
   const exportToExcel = async () => {
     if (!extractedData) return;
     const workbook = new ExcelJS.Workbook();
@@ -347,7 +325,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
     extractedData.dynamicSheets.forEach(sheet => {
       const worksheet = workbook.addWorksheet(sheet.sheetName.substring(0, 31));
       
-      const headerRow = worksheet.addRow(sheet.headers);
+      const headerRow = worksheet.addRow(['Mã số', ...sheet.headers]);
       headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
       headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
       headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -374,11 +352,11 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
           return cell;
         });
 
-        const xlRow = worksheet.addRow(parsedCells);
+        const xlRow = worksheet.addRow([row.code || '', ...parsedCells]);
         if (row.indentLevel === 0) {
-          xlRow.getCell(1).font = { bold: true };
+          xlRow.getCell(2).font = { bold: true };
         }
-        const firstCell = xlRow.getCell(1);
+        const firstCell = xlRow.getCell(2);
         if (row.indentLevel > 0) {
           firstCell.alignment = { indent: row.indentLevel };
         }
@@ -396,9 +374,41 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
           var columnLength = cell.value ? cell.value.toString().length : 10;
           if (columnLength > maxLength) maxLength = columnLength;
         });
-        column.width = i === 0 ? Math.max(30, maxLength + 5) : Math.max(15, maxLength + 2);
+        column.width = i === 0 ? 8 : i === 1 ? Math.max(30, maxLength + 5) : Math.max(15, maxLength + 2);
       });
     });
+
+    // Code-computed ratios
+    const ratioSheet = workbook.addWorksheet('Chỉ số (tính bằng code)');
+    const periodLabels = ratios[0]?.values.map((v) => v.periodLabel) ?? [];
+    const ratioHeader = ratioSheet.addRow(['Nhóm', 'Chỉ số', 'Công thức', ...periodLabels]);
+    ratioHeader.font = { bold: true };
+    ratios.forEach((r) => {
+      const row = ratioSheet.addRow([r.group, r.name, r.formula, ...r.values.map((v) => v.value)]);
+      r.values.forEach((_, i) => {
+        const cell = row.getCell(4 + i);
+        cell.numFmt = r.unit === '%' ? '0.0%' : r.unit === 'days' ? '0' : r.unit === 'VND' ? '#,##0' : '0.00';
+      });
+    });
+    ratioSheet.columns.forEach((col, i) => { col.width = i === 2 ? 55 : i === 1 ? 32 : 18; });
+
+    // Accounting identity checks
+    const checkSheet = workbook.addWorksheet('Kiểm tra kế toán');
+    const checkHeader = checkSheet.addRow(['Mã kiểm tra', 'Kỳ', 'Kết quả', 'Đẳng thức', 'Số báo cáo', 'Số tính lại', 'Chênh lệch', 'Ghi chú']);
+    checkHeader.font = { bold: true };
+    checks.forEach((c) => {
+      checkSheet.addRow([
+        c.id,
+        c.period === 'current' ? 'Kỳ này' : 'Kỳ trước',
+        c.status === 'pass' ? 'Khớp' : c.status === 'fail' ? 'LỆCH' : 'Bỏ qua',
+        c.formula,
+        c.reported ?? null,
+        c.computed ?? null,
+        c.difference ?? null,
+        c.hint || c.reason || (c.assumedZero.length ? `Coi bằng 0: ${c.assumedZero.join(', ')}` : ''),
+      ]);
+    });
+    checkSheet.columns.forEach((col, i) => { col.width = i === 3 ? 60 : i === 7 ? 60 : 14; });
 
     const safeCompanyName = extractedData.companyName 
       ? extractedData.companyName.replace(/[^a-z0-9A-Z]/gi, '_').replace(/_+/g, '_') 
@@ -415,7 +425,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
       <div className="mb-8">
         <h2 className="text-3xl font-bold text-slate-900 mb-3">Phân tích Báo cáo Tài chính</h2>
         <p className="text-slate-600 leading-relaxed">
-          Kiến trúc Dynamic Sheets: Tự động thích ứng với cấu trúc báo cáo của mọi ngành nghề. Sau khi bạn đối soát, hệ thống sẽ chuyển sang AI Phân tích (Gemini 2.5 Flash).
+          AI chỉ đọc số liệu và viết nhận định. Mọi chỉ số tài chính và bước kiểm tra đẳng thức kế toán đều được tính bằng code theo Mã số VAS, nên bạn có thể kiểm chứng từng con số.
         </p>
       </div>
 
@@ -497,15 +507,44 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             </button>
           </div>
 
+          {/* Accounting identity summary (computed in code) */}
+          <div className={`mb-6 p-4 rounded-xl border flex items-start gap-3 ${failedChecks.length ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`}>
+            {failedChecks.length ? <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" /> : <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
+            <div className="flex-1 text-sm">
+              <p className={`font-semibold ${failedChecks.length ? 'text-red-800' : 'text-emerald-800'}`}>
+                Kiểm tra đẳng thức kế toán: {checkSummary.pass}/{checkSummary.run} khớp
+                {checkSummary.skipped > 0 && <span className="font-normal text-slate-500"> · {checkSummary.skipped} bỏ qua do thiếu dòng</span>}
+              </p>
+              {failedChecks.length > 0 ? (
+                <ul className="mt-2 space-y-1 text-red-700">
+                  {failedChecks.slice(0, 4).map((c, i) => (
+                    <li key={i}>
+                      <span className="font-mono">{STMT_SHEET_LABEL[c.target.stmt]} {c.target.code}</span> ({c.period === 'current' ? 'kỳ này' : 'kỳ trước'}): {c.description}, lệch {c.difference?.toLocaleString('vi-VN')}
+                      {c.hint && <span className="block text-red-600/80">{c.hint}</span>}
+                    </li>
+                  ))}
+                  {failedChecks.length > 4 && <li>… và {failedChecks.length - 4} lỗi khác (xem tab Kiểm tra kế toán)</li>}
+                </ul>
+              ) : (
+                <p className="mt-1 text-emerald-700">Các dòng tổng khớp với các dòng thành phần. Dòng nào lệch sẽ được tô đỏ trong bảng.</p>
+              )}
+              {statements.warnings.length > 0 && (
+                <ul className="mt-2 text-amber-700 list-disc pl-5">
+                  {statements.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                </ul>
+              )}
+            </div>
+          </div>
+
           <div className="space-y-6">
             {/* Tabs */}
             <div className="flex overflow-x-auto gap-2 pb-2">
               {extractedData.dynamicSheets.map((sheet, idx) => (
                 <button
                   key={idx}
-                  onClick={() => setActiveTab(idx)}
+                  onClick={() => setActiveTab(`sheet-${idx}`)}
                   className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 ${
-                    activeTab === idx 
+                    activeTab === `sheet-${idx}`
                       ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' 
                       : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
                   }`}
@@ -513,11 +552,27 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                   {sheet.sheetName}
                 </button>
               ))}
+              <button
+                onClick={() => setActiveTab('ratios')}
+                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
+                  activeTab === 'ratios' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <Calculator className="w-4 h-4" /> Chỉ số tài chính
+              </button>
+              <button
+                onClick={() => setActiveTab('checks')}
+                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
+                  activeTab === 'checks' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" /> Kiểm tra kế toán
+              </button>
               {notesSummary && (
                 <button
-                  onClick={() => setActiveTab(extractedData.dynamicSheets.length)}
+                  onClick={() => setActiveTab('notes')}
                   className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                    activeTab === extractedData.dynamicSheets.length 
+                    activeTab === 'notes'
                       ? 'bg-amber-50/50 text-amber-700 border-amber-500' 
                       : 'text-amber-600 border-transparent hover:bg-amber-50 hover:text-amber-800'
                   }`}
@@ -528,19 +583,99 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             </div>
 
             {/* Active Tab Content */}
-            {activeTab === extractedData.dynamicSheets.length && notesSummary ? (
+            {activeTab === 'notes' && notesSummary && (
               <div className="bg-white rounded-xl border border-amber-200 p-8 shadow-sm overflow-y-auto max-h-[600px] animate-in fade-in prose prose-slate max-w-none prose-h2:text-amber-800 prose-h3:text-amber-700 prose-strong:text-slate-800">
+                <p className="text-xs text-amber-700 not-prose mb-4">Nhận định định tính do AI đọc thuyết minh, chưa được kiểm chứng bằng code.</p>
                 <Markdown>{notesSummary}</Markdown>
               </div>
-            ) : extractedData.dynamicSheets[activeTab] && (
+            )}
+
+            {activeTab === 'ratios' && (
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in">
+                <p className="text-xs text-slate-500 mb-3">
+                  Tính bằng code từ các dòng theo Mã số VAS, đơn vị báo cáo: {statements.unitLabel}. Chỉ số dùng số dư bình quân chỉ có cho kỳ này; số ngày giả định kỳ 12 tháng (365 ngày).
+                </p>
+                <table className="w-full text-sm text-left text-slate-700 min-w-max">
+                  <thead className="text-xs text-slate-700 bg-slate-100 border-y border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3">Chỉ số</th>
+                      <th className="px-4 py-3">Công thức</th>
+                      {ratios[0]?.values.map((v, i) => <th key={i} className="px-4 py-3 text-right">{v.periodLabel}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ratios.map((r, i) => (
+                      <tr key={r.id} className="border-b border-slate-100 last:border-0">
+                        <td className="px-4 py-2.5">
+                          {(i === 0 || ratios[i - 1].group !== r.group) && <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-0.5">{r.group}</span>}
+                          <span className="font-medium text-slate-900">{r.name}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-slate-500">{r.formula}</td>
+                        {r.values.map((v, j) => (
+                          <td key={j} className="px-4 py-2.5 text-right tabular-nums" title={v.note}>
+                            {v.value === null ? <span className="text-slate-400">N/A</span> : formatRatio(v.value, r.unit)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {activeTab === 'checks' && (
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in">
+                <table className="w-full text-sm text-left text-slate-700 min-w-max">
+                  <thead className="text-xs text-slate-700 bg-slate-100 border-y border-slate-200">
+                    <tr>
+                      <th className="px-3 py-3">Kết quả</th>
+                      <th className="px-3 py-3">Kỳ</th>
+                      <th className="px-3 py-3">Đẳng thức</th>
+                      <th className="px-3 py-3 text-right">Số báo cáo</th>
+                      <th className="px-3 py-3 text-right">Số tính lại</th>
+                      <th className="px-3 py-3 text-right">Chênh lệch</th>
+                      <th className="px-3 py-3">Ghi chú</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {checks.map((c, i) => (
+                      <tr key={i} className={`border-b border-slate-100 last:border-0 ${c.status === 'fail' ? 'bg-red-50' : ''}`}>
+                        <td className="px-3 py-2">
+                          <span className={`text-xs font-semibold px-2 py-0.5 rounded ${c.status === 'pass' ? 'bg-emerald-100 text-emerald-800' : c.status === 'fail' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                            {c.status === 'pass' ? 'Khớp' : c.status === 'fail' ? 'Lệch' : 'Bỏ qua'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">{c.period === 'current' ? 'Kỳ này' : 'Kỳ trước'}</td>
+                        <td className="px-3 py-2">
+                          <span className="block text-slate-900">{c.description}</span>
+                          <span className="block text-xs font-mono text-slate-500">{c.formula}</span>
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.reported?.toLocaleString('vi-VN') ?? '–'}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.computed?.toLocaleString('vi-VN') ?? '–'}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.difference?.toLocaleString('vi-VN') ?? '–'}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600 max-w-xs">
+                          {c.hint || c.reason || (c.assumedZero.length ? `Coi bằng 0: ${c.assumedZero.join(', ')}` : '')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {activeTab.startsWith('sheet-') && (() => {
+              const sheetIdx = Number(activeTab.slice(6));
+              const sheet = extractedData.dynamicSheets[sheetIdx];
+              if (!sheet) return null;
+              return (
               <div className="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50 p-1 animate-in fade-in">
                 <div className="bg-white rounded-lg p-4">
                   <div className="flex items-center gap-2 mb-4">
                     <FileSpreadsheet className="w-5 h-5 text-indigo-500" />
                     <input 
                       type="text"
-                      value={extractedData.dynamicSheets[activeTab].sheetName}
-                      onChange={(e) => updateSheetName(activeTab, e.target.value)}
+                      value={sheet.sheetName}
+                      onChange={(e) => updateSheetName(sheetIdx, e.target.value)}
                       className="font-bold text-slate-800 text-lg flex-1 bg-transparent border-b border-transparent focus:border-indigo-300 outline-none px-1"
                     />
                   </div>
@@ -549,12 +684,13 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                     <table className="w-full text-sm text-left text-slate-600 min-w-max">
                       <thead className="text-xs text-slate-700 bg-slate-100 border-y border-slate-200">
                         <tr>
-                          {extractedData.dynamicSheets[activeTab].headers.map((header, colIdx) => (
+                          <th className="px-3 py-3 w-20 border-r border-slate-200 font-semibold uppercase" title="Mã số VAS dùng để tính toán và kiểm tra">Mã số</th>
+                          {sheet.headers.map((header, colIdx) => (
                             <th key={colIdx} className="p-0 border-r border-slate-200 last:border-r-0">
                               <input 
                                 type="text"
                                 value={header}
-                                onChange={(e) => updateHeader(activeTab, colIdx, e.target.value)}
+                                onChange={(e) => updateHeader(sheetIdx, colIdx, e.target.value)}
                                 className="w-full bg-transparent px-4 py-3 outline-none font-semibold uppercase focus:bg-indigo-50 transition-colors"
                               />
                             </th>
@@ -562,14 +698,24 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                         </tr>
                       </thead>
                       <tbody>
-                        {extractedData.dynamicSheets[activeTab].rows.map((row, rowIdx) => (
-                          <tr key={rowIdx} className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors ${row.indentLevel === 0 ? 'bg-slate-50/80' : ''}`}>
+                        {sheet.rows.map((row, rowIdx) => {
+                          const failed = failedRows.has(`${sheetIdx}:${rowIdx}`);
+                          return (
+                          <tr key={rowIdx} className={`border-b border-slate-100 last:border-0 transition-colors ${failed ? 'bg-red-50 hover:bg-red-100' : row.indentLevel === 0 ? 'bg-slate-50/80 hover:bg-slate-50' : 'hover:bg-slate-50'}`}>
+                            <td className="p-0 border-r border-slate-100">
+                              <input
+                                type="text"
+                                value={row.code ?? ''}
+                                onChange={(e) => updateCode(sheetIdx, rowIdx, e.target.value)}
+                                className={`w-20 bg-transparent px-3 py-2.5 outline-none focus:bg-indigo-50 font-mono text-xs ${failed ? 'text-red-700 font-semibold' : 'text-slate-500'}`}
+                              />
+                            </td>
                             {row.cells.map((cell, colIdx) => (
                               <td key={colIdx} className="p-0 border-r border-slate-100 last:border-r-0">
                                 <input 
                                   type="text"
                                   value={cell}
-                                  onChange={(e) => updateCell(activeTab, rowIdx, colIdx, e.target.value)}
+                                  onChange={(e) => updateCell(sheetIdx, rowIdx, colIdx, e.target.value)}
                                   className={`w-full bg-transparent py-2.5 outline-none focus:bg-indigo-50 transition-colors ${
                                     colIdx === 0 && row.indentLevel === 0 
                                       ? 'font-bold text-slate-900 text-[15px]' 
@@ -582,13 +728,15 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                               </td>
                             ))}
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
 
           <div className="mt-8 bg-slate-50 p-6 rounded-xl border border-slate-200">
@@ -643,7 +791,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
           </div>
 
           {/* Biểu đồ rendering (Re-used - Tùy chọn nếu AI extract được) */}
-          {extractedData.summaryCharts && Object.keys(extractedData.summaryCharts).length > 0 && (
+          {(chartData.revenueProfit.length > 0 || chartData.assets.length > 0 || chartData.cashFlow.length > 0) && (
             <div className="mb-8 space-y-6">
               <div className="flex items-center gap-2 mb-4">
                 <BarChart3 className="w-6 h-6 text-indigo-600" />
@@ -651,12 +799,12 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
               </div>
               
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {extractedData.summaryCharts.revenueProfit && (
+                {chartData.revenueProfit.length > 0 && (
                   <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h4 className="text-sm font-semibold text-slate-700 mb-6 text-center uppercase tracking-wider">Doanh thu & Lợi nhuận (Tỷ VNĐ)</h4>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={extractedData.summaryCharts.revenueProfit} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+                        <BarChart data={chartData.revenueProfit} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dy={10} />
                           <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
@@ -671,12 +819,12 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                   </div>
                 )}
 
-                {extractedData.summaryCharts.cashFlow && (
+                {chartData.cashFlow.length > 0 && (
                   <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h4 className="text-sm font-semibold text-slate-700 mb-6 text-center uppercase tracking-wider">Lưu chuyển tiền tệ (Tỷ VNĐ)</h4>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={extractedData.summaryCharts.cashFlow} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+                        <BarChart data={chartData.cashFlow} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dy={10} />
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
@@ -691,12 +839,12 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                   </div>
                 )}
                 
-                {extractedData.summaryCharts.assets && (
+                {chartData.assets.length > 0 && (
                   <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h4 className="text-sm font-semibold text-slate-700 mb-6 text-center uppercase tracking-wider">Cơ cấu Tài sản (Tỷ VNĐ)</h4>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={extractedData.summaryCharts.assets} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+                        <BarChart data={chartData.assets} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dy={10} />
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
@@ -710,12 +858,12 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                   </div>
                 )}
 
-                {extractedData.summaryCharts.liabilitiesAndEquity && (
+                {chartData.liabilitiesAndEquity.length > 0 && (
                   <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h4 className="text-sm font-semibold text-slate-700 mb-6 text-center uppercase tracking-wider">Cơ cấu Nguồn vốn (Tỷ VNĐ)</h4>
                     <div className="h-64">
                       <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={extractedData.summaryCharts.liabilitiesAndEquity} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
+                        <BarChart data={chartData.liabilitiesAndEquity} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dy={10} />
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
