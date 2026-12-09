@@ -6,7 +6,7 @@ A web app that reads Vietnamese company financial statements (VAS format, PDF) a
 ## Stack
 - React 19 + Vite + TypeScript, Tailwind, Recharts
 - `pdfjs-dist` for PDF parsing (`src/utils/pdfParser.ts`), `exceljs` for export
-- Google Gemini 2.5 Flash via `@google/genai`, called only from `server/index.ts` (Express)
+- Gemini via REST, called only from `server/gemini.ts` (served by `server/index.ts` locally and `api/generate.ts` on Vercel). Default `gemini-3.6-flash` (thinking low), fallback `gemini-4-hydrogen`; override with `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL`. Chosen from the model benchmark in `bench/`.
 - Deterministic engine in `src/finance/`: `parse.ts`, `mapper.ts` (VAS codes), `checks.ts` (accounting identities), `ratios.ts`
 - UI in `src/components/FinancialAnalysis.tsx`; browser calls `/api/generate` through `src/lib/gemini.ts`
 
