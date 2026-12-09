@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download } from 'lucide-react';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
+import { generate } from '../utils/gemini';
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import ExcelJS from 'exceljs';
@@ -81,8 +82,6 @@ export default function FinancialAnalysis() {
         imagesToExtract = [{ inlineData: { data: base64File, mimeType: file.type } }];
       }
 
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
       let prompt = `Bạn là một hệ thống trích xuất dữ liệu tài chính chính xác tuyệt đối. 
 Nhiệm vụ của bạn là đọc hình ảnh/tài liệu báo cáo tài chính và trích xuất số liệu thành bảng biểu JSON.
 Mỗi công ty có cấu trúc báo cáo riêng.
@@ -102,20 +101,7 @@ YÊU CẦU QUAN TRỌNG:
         prompt += `\n\nCHÚ Ý! Người dùng đã phản hồi lỗi trong lần trích xuất trước: "${userFeedback}". Hãy đọc kỹ lại báo cáo và sửa sai theo phản hồi này.`;
       }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [
-          {
-            parts: [
-              ...imagesToExtract,
-              { text: prompt }
-            ]
-          }
-        ],
-        config: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: {
+      const extractionSchema = {
             type: Type.OBJECT,
             properties: {
               companyName: { type: Type.STRING, description: "Tên đầy đủ của công ty được phân tích" },
@@ -204,9 +190,9 @@ YÊU CẦU QUAN TRỌNG:
               }
             },
             required: ["dynamicSheets"]
-          }
-        }
-      });
+          };
+
+      const response = await generate('extract', [...imagesToExtract, { text: prompt }], extractionSchema);
 
       const parsedResponse = JSON.parse(response.text || '{}');
       if (parsedResponse.dynamicSheets && parsedResponse.dynamicSheets.length > 0) {
@@ -244,10 +230,8 @@ YÊU CẦU ĐẦU RA:
           }
 
           try {
-            const notesResponse = await ai.models.generateContent({
-              model: 'gemini-2.5-flash',
-              contents: notesContents
-            });
+            const notesParts = typeof notesContents === 'string' ? [{ text: notesContents }] : notesContents;
+            const notesResponse = await generate('notes', notesParts);
             setNotesSummary(notesResponse.text || null);
           } catch (e) {
             console.error("Notes extraction failed", e);
@@ -274,8 +258,6 @@ YÊU CẦU ĐẦU RA:
     setError(null);
     
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      
       const prompt = `Bạn là một chuyên gia phân tích tài chính xuất sắc. Dưới đây là bảng số liệu tài chính của doanh nghiệp đã được người dùng đối soát chính xác 100%:
 
 \`\`\`json
@@ -295,17 +277,13 @@ ${notesSummary ? notesSummary : 'Không có dữ liệu thuyết minh'}
    - KẾT LUẬN & ĐIỂM NHẤN ĐẦU TƯ.
 Không nhắc lại các con số khô khan thành bảng dài, đưa số liệu vào ngữ cảnh phân tích một cách mượt mà.`;
 
-      // Sử dụng gemini-2.5-flash cho khả năng tư duy mới nhất theo yêu cầu
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [ prompt ],
-        config: {
-          temperature: 0.7,
-          tools: [{ googleSearch: {} }],
-        }
-      });
+      // Model is chosen server-side (see server/gemini.ts); analysis uses Google Search grounding.
+      const response = await generate('analysis', [{ text: prompt }]);
 
-      setResult(response.text || 'Không thể tạo phân tích.');
+      const groundingNote = response.grounded
+        ? ''
+        : '\n\n---\n_Lưu ý: lần phân tích này không dùng được Google Search (hết hạn mức miễn phí), nên chỉ dựa trên số liệu báo cáo và kiến thức sẵn có của mô hình._';
+      setResult((response.text || 'Không thể tạo phân tích.') + groundingNote);
       setAppState('result');
     } catch (err: any) {
       console.error('Analysis error:', err);
@@ -415,7 +393,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
       <div className="mb-8">
         <h2 className="text-3xl font-bold text-slate-900 mb-3">Phân tích Báo cáo Tài chính</h2>
         <p className="text-slate-600 leading-relaxed">
-          Kiến trúc Dynamic Sheets: Tự động thích ứng với cấu trúc báo cáo của mọi ngành nghề. Sau khi bạn đối soát, hệ thống sẽ chuyển sang AI Phân tích (Gemini 2.5 Flash).
+          Kiến trúc Dynamic Sheets: Tự động thích ứng với cấu trúc báo cáo của mọi ngành nghề. Sau khi bạn đối soát, hệ thống sẽ chuyển sang AI Phân tích (Gemini, gọi qua máy chủ).
         </p>
       </div>
 
@@ -624,7 +602,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
               disabled={isProcessing}
               className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
             >
-              {isProcessing ? <><Loader2 className="w-5 h-5 animate-spin" /> Đang phân tích...</> : '2. Suy luận bằng Gemini 2.5 Flash'}
+              {isProcessing ? <><Loader2 className="w-5 h-5 animate-spin" /> Đang phân tích...</> : '2. Suy luận bằng Gemini'}
             </button>
           </div>
         </div>
@@ -740,7 +718,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Kết quả Phân tích Chuyên sâu</h3>
-                  <p className="text-sm text-slate-500">Được lập luận bởi Gemini 2.5 Flash dựa trên số liệu bạn đã kiểm chứng</p>
+                  <p className="text-sm text-slate-500">Được lập luận bởi Gemini dựa trên số liệu bạn đã kiểm chứng</p>
                 </div>
               </div>
               <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-indigo-600 hover:prose-a:text-indigo-700 prose-li:marker:text-indigo-500">

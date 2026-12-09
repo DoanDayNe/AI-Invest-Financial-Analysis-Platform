@@ -10,7 +10,7 @@
 
 **AI Invest** là một nền tảng Web thông minh cung cấp tính năng **Financial Statements Analysis** nhằm tự động hóa hoàn toàn quy trình bóc tách và phân tích dữ liệu tài chính doanh nghiệp. Hệ thống giải quyết bài toán nan giải trong ngành đầu tư: chuyển đổi hàng giờ đồng hồ đọc tài liệu thủ công thành một quy trình tinh gọn chỉ mất chưa tới 1 phút.
 
-Được xây dựng dựa trên kiến trúc **"Two-Brain AI" (2 luồng AI độc lập)**, kết hợp sức mạnh của **Google Gemini 2.5 Flash** và thuật toán tiền xử lý cục bộ (Local PDF Parsing), ứng dụng không chỉ bóc tách số liệu xuất sắc mà còn hỗ trợ đắc lực trong việc rà soát rủi ro tài chính chuyên sâu.
+Được xây dựng dựa trên kiến trúc **"Two-Brain AI" (2 luồng AI độc lập)**, kết hợp sức mạnh của **Google Gemini (3.6 Flash, dự phòng 4 Hydrogen)** và thuật toán tiền xử lý cục bộ (Local PDF Parsing), ứng dụng không chỉ bóc tách số liệu xuất sắc mà còn hỗ trợ đắc lực trong việc rà soát rủi ro tài chính chuyên sâu.
 
 ## ✨ Tính năng Nổi bật (Key Features)
 
@@ -36,7 +36,11 @@
    Tạo một file `.env.local` ở thư mục gốc và dán Google Gemini API Key của bạn vào:
    ```env
    GEMINI_API_KEY=your_api_key_here
+   # Optional: override the models chosen in bench/README.md
+   # GEMINI_MODEL=gemini-3.6-flash
+   # GEMINI_FALLBACK_MODEL=gemini-4-hydrogen
    ```
+   The key is only read by the server (`api/generate.ts` on Vercel, a Vite middleware in `npm run dev`); it is never inlined into the browser bundle. On Vercel, set the same variables under Project Settings > Environment Variables.
 4. **Khởi chạy máy chủ cục bộ (Run locally):**
    ```bash
    npm run dev
@@ -48,7 +52,7 @@
 - **Frontend:** React, Tailwind CSS, Lucide Icons
 - **Data Visualization:** Recharts
 - **PDF & File Processing:** `pdfjs-dist`, `exceljs`, `file-saver`
-- **AI Core:** Google Gen AI SDK (`@google/genai` - Gemini 2.5 Flash)
+- **AI Core:** Google Gen AI SDK (Gemini REST API qua serverless function `api/generate.ts`; model chọn theo `bench/README.md`)
 
 ---
 *Dự án AI Invest được xây dựng nhằm mục đích tối ưu hóa công việc phân tích dữ liệu tài chính cho các nhà đầu tư.*
