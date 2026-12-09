@@ -1,7 +1,8 @@
 /**
  * SYNTHETIC test fixture, not a real company. Figures are in millions of VND
  * and were chosen so that every VAS identity reconciles exactly, which lets
- * the tests assert exact ratio values. Replace or add a fixture built from a
+ * the tests assert exact ratio values. Every sub-group that lists any detail line lists all of
+ * them, so the sub-group identities (e.g. 130 = 131 + ... + 139) reconcile too. Replace or add a fixture built from a
  * real, public audited report when one is available.
  */
 import type { ExtractedData } from '../types';
@@ -26,6 +27,7 @@ export const BS_LINES: Line[] = [
   ['120', 'Đầu tư tài chính ngắn hạn', 200, 100],
   ['130', 'Các khoản phải thu ngắn hạn', 800, 700],
   ['131', 'Phải thu ngắn hạn của khách hàng', 600, 500, 2],
+  ['136', 'Phải thu ngắn hạn khác', 200, 200, 2],
   ['140', 'Hàng tồn kho', 1000, 900],
   ['150', 'Tài sản ngắn hạn khác', 100, 100],
   ['200', 'TÀI SẢN DÀI HẠN', 4000, 4000, 0],
@@ -37,8 +39,10 @@ export const BS_LINES: Line[] = [
   ['300', 'NỢ PHẢI TRẢ', 3600, 3500, 0],
   ['310', 'Nợ ngắn hạn', 2000, 1800],
   ['311', 'Phải trả người bán ngắn hạn', 700, 600, 2],
+  ['319', 'Phải trả ngắn hạn khác', 500, 500, 2],
   ['320', 'Vay và nợ thuê tài chính ngắn hạn', 800, 700, 2],
   ['330', 'Nợ dài hạn', 1600, 1700],
+  ['337', 'Phải trả dài hạn khác', 100, 100, 2],
   ['338', 'Vay và nợ thuê tài chính dài hạn', 1500, 1600, 2],
   ['400', 'VỐN CHỦ SỞ HỮU', 3000, 2700, 0],
   ['410', 'Vốn chủ sở hữu', 3000, 2700],
