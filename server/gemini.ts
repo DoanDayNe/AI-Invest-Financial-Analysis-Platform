@@ -10,7 +10,7 @@
  * Models can be overridden without a code change through GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
  */
 
-export type Task = 'extract' | 'notes' | 'analysis';
+export type Task = 'extract' | 'extract_second_opinion' | 'notes' | 'analysis';
 
 type Part = { text?: string; inlineData?: { data: string; mimeType: string } };
 export interface GenerateRequest {
@@ -30,6 +30,8 @@ const FALLBACK = () => process.env.GEMINI_FALLBACK_MODEL || 'gemini-4-hydrogen';
 // analysis is qualitative commentary and may use Google Search grounding.
 const TASKS: Record<Task, { temperature: number; thinkingLevel: 'low' | 'high'; json: boolean; search: boolean }> = {
   extract: { temperature: 0, thinkingLevel: 'low', json: true, search: false },
+  // Re-read after a failed accounting identity: the most accurate model in the benchmark first.
+  extract_second_opinion: { temperature: 0, thinkingLevel: 'low', json: true, search: false },
   notes: { temperature: 0.2, thinkingLevel: 'low', json: false, search: false },
   analysis: { temperature: 0.7, thinkingLevel: 'high', json: false, search: true },
 };
@@ -86,7 +88,9 @@ export async function generate(raw: unknown): Promise<GenerateResult> {
   // 2026-12-09 while plain calls succeeded), so a grounded task falls back to an ungrounded call.
   const plan: { model: string; search: boolean }[] = TASKS[req.task].search
     ? [{ model: PRIMARY(), search: true }, { model: PRIMARY(), search: false }, { model: FALLBACK(), search: false }]
-    : [{ model: PRIMARY(), search: false }, { model: FALLBACK(), search: false }];
+    : req.task === 'extract_second_opinion'
+      ? [{ model: FALLBACK(), search: false }, { model: PRIMARY(), search: false }]
+      : [{ model: PRIMARY(), search: false }, { model: FALLBACK(), search: false }];
 
   const attempts: { model: string; search: boolean; status: number }[] = [];
   let lastError = 'Gemini request failed.';

@@ -8,6 +8,8 @@ import fx from './fixtures/gas-2025-consolidated.json';
 import { mapStatements } from '../mapper';
 import { runChecks, summarizeChecks } from '../checks';
 import { computeRatios } from '../ratios';
+import { computeScores } from '../scores';
+import { buildInsights } from '../insights';
 import type { ExtractedData } from '../types';
 
 type FxLine = { statement: 'BS' | 'IS' | 'CF'; code: string; current: number; prior: number };
@@ -94,5 +96,67 @@ describe('PV GAS FY2025 audited consolidated statements', () => {
 
   it('returns null, not an estimate, when an average needs a balance the report does not have', () => {
     expect(ratio('roe', 1)).toBeNull(); // FY2024 average needs the FY2023 balance sheet
+  });
+
+  describe('credit and forensic scores', () => {
+    const score = (id: string) => computeScores(fs).find((x) => x.id === id)!;
+
+    it("Altman Z'' matches a hand calculation and lands in the safe zone", () => {
+      const ta = v('BS', '270');
+      const x1 = (v('BS', '100') - v('BS', '310')) / ta;
+      const x2 = v('BS', '421') / ta;
+      const x3 = (v('IS', '50') + v('IS', '23')) / ta;
+      const x4 = v('BS', '400') / v('BS', '300');
+      expect(score('altman_z2').value).toBeCloseTo(6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4, 10); // 7.68
+      expect(score('altman_z2').zone.tone).toBe('good');
+    });
+
+    it('DSCR uses cash interest, tax and principal from the cash flow statement', () => {
+      const ebitda = v('IS', '50') + v('IS', '23') + v('CF', '02');
+      const expected = (ebitda - Math.abs(v('CF', '15'))) / (Math.abs(v('CF', '14')) + Math.abs(v('CF', '34')));
+      expect(score('dscr').value).toBeCloseTo(expected, 10); // 9.46x
+    });
+
+    it('Beneish M-score is computed from both columns and stays below -1.78', () => {
+      const m = score('beneish_m');
+      expect(m.missing).toEqual([]);
+      expect(m.value).toBeCloseTo(-2.088, 3);
+      // SGI = net revenue growth; GMI = prior gross margin / current gross margin
+      const comp = (n: string) => m.components.find((c) => c.name.startsWith(n))!.value!;
+      expect(comp('SGI')).toBeCloseTo(v('IS', '10') / v('IS', '10', 1), 12);
+      expect(comp('GMI')).toBeCloseTo(v('IS', '20', 1) / v('IS', '10', 1) / (v('IS', '20') / v('IS', '10')), 12);
+      expect(m.zone.tone).toBe('good');
+    });
+
+    it('accruals ratio = (net income - CFO) / average total assets', () => {
+      const avgTa = (v('BS', '270') + v('BS', '270', 1)) / 2;
+      expect(score('sloan_accruals').value).toBeCloseTo((v('IS', '60') - v('CF', '20')) / avgTa, 12); // -1.7%
+    });
+
+    it('returns null and names the missing line instead of estimating', () => {
+      const partial = structuredClone(data);
+      partial.dynamicSheets[0].rows = partial.dynamicSheets[0].rows.filter((r) => r.code !== '421');
+      const z = computeScores(mapStatements(partial)).find((x) => x.id === 'altman_z2')!;
+      expect(z.value).toBeNull();
+      expect(z.missing).toEqual(['CĐKT 421']);
+    });
+  });
+
+  describe('code-written findings', () => {
+    it('opens with data integrity and quotes code-computed numbers', () => {
+      const ins = buildInsights(fs, computeRatios(fs), computeScores(fs), results);
+      expect(ins[0]).toMatchObject({ topic: 'Độ tin cậy số liệu', tone: 'good' });
+      const growth = ins.find((i) => i.topic === 'Tăng trưởng')!;
+      expect(growth.text).toContain('30,5%'); // net revenue 135,129 vs 103,564 billion VND
+      expect(growth.tone).toBe('watch'); // profit grew 9.3%, well below revenue
+    });
+
+    it('warns first when an identity fails', () => {
+      const bad = structuredClone(data);
+      bad.dynamicSheets[0].rows.find((r) => r.code === '336')!.cells[1] = fmt(17_230_392_623);
+      const bfs = mapStatements(bad);
+      const ins = buildInsights(bfs, computeRatios(bfs), computeScores(bfs), runChecks(bfs));
+      expect(ins[0].tone).toBe('bad');
+    });
   });
 });

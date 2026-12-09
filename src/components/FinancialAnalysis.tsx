@@ -4,6 +4,8 @@ import { generate, Type } from '../lib/gemini';
 import { mapStatements } from '../finance/mapper';
 import { runChecks, summarizeChecks } from '../finance/checks';
 import { buildChartData, computeRatios, formatRatio } from '../finance/ratios';
+import { computeScores, type ScoreResult, type ScoreTone } from '../finance/scores';
+import { buildInsights } from '../finance/insights';
 import type { ExtractedData } from '../finance/types';
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -12,8 +14,22 @@ import { saveAs } from 'file-saver';
 
 type AppState = 'upload' | 'verification' | 'result';
 
-// Tab keys: `sheet-<index>`, 'ratios', 'checks', 'notes'
+// Tab keys: `sheet-<index>`, 'ratios', 'scores', 'checks', 'notes'
 type TabKey = string;
+
+const TONE_CLASS: Record<ScoreTone, string> = {
+  good: 'bg-emerald-50 text-emerald-700',
+  watch: 'bg-amber-50 text-amber-700',
+  bad: 'bg-red-50 text-red-700',
+  na: 'bg-slate-100 text-slate-500',
+};
+
+function formatScore(sc: ScoreResult): string {
+  if (sc.value === null) return 'N/A';
+  if (sc.unit === '%') return `${(sc.value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+  if (sc.unit === 'x') return `${sc.value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}x`;
+  return sc.value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+}
 
 const STMT_SHEET_LABEL: Record<string, string> = { bs: 'CĐKT', is: 'KQKD', cf: 'LCTT' };
 
@@ -37,7 +53,11 @@ export default function FinancialAnalysis() {
   const checkSummary = useMemo(() => summarizeChecks(checks), [checks]);
   const failedChecks = useMemo(() => checks.filter((c) => c.status === 'fail'), [checks]);
   const ratios = useMemo(() => computeRatios(statements), [statements]);
+  const scores = useMemo(() => computeScores(statements), [statements]);
+  const insights = useMemo(() => buildInsights(statements, ratios, scores, checks), [statements, ratios, scores, checks]);
   const chartData = useMemo(() => buildChartData(statements), [statements]);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [extractionNote, setExtractionNote] = useState<string | null>(null);
   /** `${sheetIndex}:${rowIndex}` of every line that is the target of a failed check. */
   const failedRows = useMemo(() => {
     const set = new Set<string>();
@@ -151,9 +171,29 @@ YÊU CẦU QUAN TRỌNG:
             required: ["dynamicSheets"]
           };
 
-      const responseText = (await generate('extract', [...imagesToExtract, { text: prompt }], extractionSchema)).text;
+      const parts = [...imagesToExtract, { text: prompt }];
+      const first = (await generate('extract', parts, extractionSchema)).text;
+      let parsedResponse = JSON.parse(first || '{}');
 
-      const parsedResponse = JSON.parse(responseText || '{}');
+      // Self-check: if any accounting identity fails, get a second reading from the most accurate
+      // model and keep whichever reading reconciles better. Costs one extra call only on failure.
+      const failCount = (d: any) => runChecks(mapStatements(d)).filter((c) => c.status === 'fail').length;
+      const firstFails = parsedResponse.dynamicSheets?.length ? failCount(parsedResponse) : Infinity;
+      setExtractionNote(null);
+      if (firstFails > 0 && firstFails !== Infinity) {
+        try {
+          const second = JSON.parse((await generate('extract_second_opinion', parts, extractionSchema)).text || '{}');
+          const secondFails = second.dynamicSheets?.length ? failCount(second) : Infinity;
+          if (secondFails < firstFails) {
+            parsedResponse = second;
+            setExtractionNote(`Lần đọc đầu có ${firstFails} đẳng thức lệch; hệ thống đã tự đọc lại bằng mô hình dự phòng và giữ bản có ${secondFails} lệch.`);
+          } else {
+            setExtractionNote(`Lần đọc đầu có ${firstFails} đẳng thức lệch; lần đọc lại không tốt hơn (${secondFails === Infinity ? 'lỗi' : secondFails} lệch) nên giữ bản đầu. Hãy soát các dòng tô đỏ.`);
+          }
+        } catch (e) {
+          console.error('Second reading failed', e);
+        }
+      }
       if (parsedResponse.dynamicSheets && parsedResponse.dynamicSheets.length > 0) {
         setExtractedData(parsedResponse);
 
@@ -221,6 +261,9 @@ YÊU CẦU ĐẦU RA:
       const ratioLines = ratios
         .map((r) => `- ${r.name} (${r.formula}): ${r.values.map((v) => `${v.periodLabel}: ${formatRatio(v.value, r.unit)}`).join('; ')}`)
         .join('\n');
+      const scoreLines = scores
+        .map((sc) => `- ${sc.name}: ${sc.value === null ? 'N/A (thiếu ' + sc.missing.join(', ') + ')' : formatScore(sc) + ' → ' + sc.zone.label} [${sc.source}]`)
+        .join('\n');
       const checkLines = failedChecks.length
         ? failedChecks.map((c) => `- ${c.id} (${c.period === 'current' ? 'kỳ này' : 'kỳ trước'}): ${c.formula}; chênh lệch ${c.difference?.toLocaleString('vi-VN')}`).join('\n')
         : '- Tất cả đẳng thức kế toán đã đối chiếu đều khớp.';
@@ -233,6 +276,9 @@ ${JSON.stringify(extractedData.dynamicSheets, null, 2)}
 
 [CHỈ SỐ TÀI CHÍNH ĐÃ ĐƯỢC TÍNH BẰNG CODE - DÙNG ĐÚNG CÁC SỐ NÀY, KHÔNG TỰ TÍNH LẠI]:
 ${ratioLines}
+
+[ĐIỂM TÍN DỤNG & FORENSIC ĐÃ TÍNH BẰNG CODE - KHÔNG TỰ TÍNH LẠI]:
+${scoreLines}
 
 [KẾT QUẢ KIỂM TRA ĐẲNG THỨC KẾ TOÁN: ${checkSummary.pass}/${checkSummary.run} khớp]:
 ${checkLines}
@@ -256,10 +302,14 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
         ? ''
         : '\n\n---\n_Lưu ý: lần phân tích này không dùng được Google Search (hết hạn mức miễn phí), nên chỉ dựa trên số liệu báo cáo và kiến thức sẵn có của mô hình._';
       setResult((analysis.text || 'Không thể tạo phân tích.') + groundingNote);
+      setAnalysisError(null);
       setAppState('result');
     } catch (err: any) {
+      // The code-computed findings do not depend on Gemini, so the result page still opens.
       console.error('Analysis error:', err);
-      setError(err.message || 'Đã xảy ra lỗi khi phân tích.');
+      setResult(null);
+      setAnalysisError(err.message || 'Đã xảy ra lỗi khi gọi AI.');
+      setAppState('result');
     } finally {
       setIsProcessing(false);
     }
@@ -371,6 +421,15 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
       });
     });
     ratioSheet.columns.forEach((col, i) => { col.width = i === 2 ? 55 : i === 1 ? 32 : 18; });
+
+    // Credit and forensic scores
+    const scoreSheet = workbook.addWorksheet('Tín dụng & Forensic');
+    scoreSheet.addRow(['Nhóm', 'Điểm', 'Giá trị (kỳ này)', 'Đánh giá', 'Công thức', 'Nguồn', 'Thiếu dữ liệu']).font = { bold: true };
+    scores.forEach((sc) => {
+      const row = scoreSheet.addRow([sc.group, sc.name, sc.value, sc.zone.label, sc.formula, sc.source, sc.missing.join(', ')]);
+      row.getCell(3).numFmt = sc.unit === '%' ? '0.0%' : '0.00';
+    });
+    scoreSheet.columns.forEach((col, i) => { col.width = [24, 40, 16, 28, 60, 60, 24][i] ?? 18; });
 
     // Accounting identity checks
     const checkSheet = workbook.addWorksheet('Kiểm tra kế toán');
@@ -495,6 +554,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 Kiểm tra đẳng thức kế toán: {checkSummary.pass}/{checkSummary.run} khớp
                 {checkSummary.skipped > 0 && <span className="font-normal text-slate-500"> · {checkSummary.skipped} bỏ qua do thiếu dòng</span>}
               </p>
+              {extractionNote && <p className="text-slate-600 mt-1">{extractionNote}</p>}
               {failedChecks.length > 0 ? (
                 <ul className="mt-2 space-y-1 text-red-700">
                   {failedChecks.slice(0, 4).map((c, i) => (
@@ -539,6 +599,14 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 }`}
               >
                 <Calculator className="w-4 h-4" /> Chỉ số tài chính
+              </button>
+              <button
+                onClick={() => setActiveTab('scores')}
+                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
+                  activeTab === 'scores' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" /> Tín dụng &amp; Forensic
               </button>
               <button
                 onClick={() => setActiveTab('checks')}
@@ -600,6 +668,45 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {activeTab === 'scores' && (
+              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
+                <p className="text-xs text-slate-500">
+                  Tính bằng code từ Mã số VAS, dùng cả hai cột của báo cáo nên chỉ có cho kỳ này. Mỗi điểm ghi rõ công thức và nguồn của ngưỡng; thiếu dòng nào thì báo N/A, không ước lượng.
+                </p>
+                {scores.map((sc) => (
+                  <div key={sc.id} className="border border-slate-100 rounded-lg p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide">{sc.group}</span>
+                        <span className="font-semibold text-slate-900">{sc.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg font-bold tabular-nums text-slate-900">{sc.value === null ? 'N/A' : formatScore(sc)}</span>
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${TONE_CLASS[sc.zone.tone]}`}>{sc.zone.label}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1 font-mono">{sc.formula}</p>
+                    {sc.components.length > 0 && (
+                      <table className="w-full text-xs mt-2 text-slate-600">
+                        <tbody>
+                          {sc.components.map((c) => (
+                            <tr key={c.name} className="border-t border-slate-50">
+                              <td className="py-1 pr-2">{c.name}</td>
+                              <td className="py-1 pr-2 text-slate-400">{c.formula}</td>
+                              <td className="py-1 text-right tabular-nums">{c.value === null ? 'N/A' : Math.abs(c.value) >= 1e6 ? (c.value * statements.unitMultiplier / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tỷ' : c.value.toLocaleString('vi-VN', { maximumFractionDigits: 4 })}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {sc.missing.length > 0 && <p className="text-xs text-red-600 mt-2">Thiếu: {sc.missing.join(', ')}</p>}
+                    {sc.note && sc.value !== null && <p className="text-xs text-amber-700 mt-2">{sc.note}</p>}
+                    <p className="text-[11px] text-slate-400 mt-2">Nguồn: {sc.source}</p>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -860,6 +967,32 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             </div>
           )}
 
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mb-8">
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+              <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center shrink-0">
+                <Calculator className="w-6 h-6 text-indigo-600" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">Nhận định tự động</h3>
+                <p className="text-sm text-slate-500">Tính và viết bằng code từ số liệu đã kiểm chứng, không dùng AI. Mỗi câu đều truy được về Mã số VAS.</p>
+              </div>
+            </div>
+            <ul className="space-y-2">
+              {insights.map((it, i) => (
+                <li key={i} className="flex gap-3 text-sm text-slate-700">
+                  <span className={`shrink-0 mt-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full h-fit ${TONE_CLASS[it.tone]}`}>{it.topic}</span>
+                  <span>{it.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {analysisError && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-6 mb-12 text-sm">
+              Phần phân tích định tính bằng AI chưa chạy được: {analysisError} Các nhận định ở trên vẫn đầy đủ vì được tính bằng code.
+            </div>
+          )}
+
           {result && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mb-12">
               <div className="flex items-center gap-3 mb-8 pb-6 border-b border-slate-100">
@@ -867,8 +1000,8 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                   <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">Kết quả Phân tích Chuyên sâu</h3>
-                  <p className="text-sm text-slate-500">Được lập luận bởi Gemini dựa trên số liệu bạn đã kiểm chứng</p>
+                  <h3 className="text-xl font-bold text-slate-900">Phân tích định tính (AI)</h3>
+                  <p className="text-sm text-slate-500">Do Gemini viết dựa trên số liệu, chỉ số và điểm đã tính bằng code; là nhận định tham khảo, chưa được kiểm chứng bằng code.</p>
                 </div>
               </div>
               <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-indigo-600 hover:prose-a:text-indigo-700 prose-li:marker:text-indigo-500">
