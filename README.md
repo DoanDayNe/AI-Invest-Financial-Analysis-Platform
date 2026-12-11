@@ -13,7 +13,7 @@ The design principle: **the language model reads and writes, the code calculates
 ```mermaid
 flowchart LR
     A[PDF / image] --> B[pdfParser.ts<br/>find B01, B02, B03 pages<br/>and the notes]
-    B --> C[Gemini 2.5 Flash<br/>extract tables + VAS codes]
+    B --> C[Gemini 3.6 Flash, fallback 4 Hydrogen<br/>extract tables + VAS codes]
     C --> D[User review<br/>editable sheets]
     D --> E[mapper.ts<br/>canonical schema by Mã số]
     E --> F[checks.ts<br/>accounting identities]
@@ -106,4 +106,4 @@ src/components/          React UI
 
 ## Tech stack
 
-React 19, TypeScript, Vite, Tailwind CSS, Recharts, Express, `@google/genai` (Gemini 2.5 Flash), `pdfjs-dist`, ExcelJS, Vitest.
+React 19, TypeScript, Vite, Tailwind CSS, Recharts, Express, Gemini REST API (`gemini-3.6-flash`, fallback `gemini-4-hydrogen`; see `server/gemini.ts`), `pdfjs-dist`, ExcelJS, Vitest.
