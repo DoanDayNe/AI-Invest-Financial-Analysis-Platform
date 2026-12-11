@@ -45,7 +45,7 @@ Real fixture: `src/finance/__tests__/fixtures/gas-2025-consolidated.json` (PV GA
 ### P1b - Vietnam fit (owner decision 2026-12-11)
 - [x] Altman Z'' and Beneish M shown for reference only (no verdict); every score withheld when an identity check fails; CF 02 read as D&A only under the indirect method
 - [x] Footnote red flags in `src/finance/footnotes.ts` (related parties, other receivables/advances, audit opinion, pre/post-audit profit gap, pledged assets, guarantees): LLM extracts facts with page numbers, TypeScript computes flags
-- [ ] Basic ratios vs industry median
+- [x] Basic ratios vs industry average in `src/finance/benchmarks.ts`: figures copied by hand from financial sites with URL, date and period (`src/finance/benchmarks/industry.json`, empty until sourced); no scraping
 
 ### P2 - Evidence
 - [ ] Ground-truth set of 15-20 manually verified reports; measure field-level extraction accuracy
