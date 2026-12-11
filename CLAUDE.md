@@ -34,7 +34,7 @@ A web app that reads Vietnamese company financial statements (VAS format, PDF) a
 - [x] Move Gemini calls server-side (express), remove unused deps (`better-sqlite3`), rename package from `react-example`
 - [x] English README with architecture diagram and screenshots
 
-Note: the current test fixture is synthetic. Adding a fixture from a real, public audited report is still open.
+Real fixture: `src/finance/__tests__/fixtures/gas-2025-consolidated.json` (PV GAS FY2025 audited consolidated, hand-keyed, all identities pass). The synthetic fixture stays for exact-value ratio tests.
 
 ### P1 - Financial depth
 - [ ] Credit module: Net debt/EBITDA, interest coverage, DSCR, cash conversion cycle (DSO/DIO/DPO), Altman Z''-score (EM). Output structured like a credit proposal: business, financials, repayment capacity, collateral (from notes), risks

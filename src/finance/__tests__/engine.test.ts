@@ -84,7 +84,7 @@ describe('runChecks', () => {
     expect(ids).toContain('BS-BAL:current');
     const bal = failed.find((r) => r.id === 'BS-BAL')!;
     expect(bal.target.code).toBe('270');
-    expect(bal.target.rowIndex).toBe(12);
+    expect(bal.target.rowIndex).toBe(data.dynamicSheets[0].rows.indexOf(row));
     expect(bal.difference).toBe(100);
   });
 
