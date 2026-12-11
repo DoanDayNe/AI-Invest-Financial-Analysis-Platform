@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download, ShieldCheck, ShieldAlert, Calculator, Flag, Scale } from 'lucide-react';
 import { generate } from '../lib/gemini';
+import { checkCommentary, type CommentaryCheck } from '../finance/commentaryCheck';
 import { EXTRACTION_SCHEMA, FACTS_SCHEMA, INDUSTRIES, LENS_LABEL, SCOPE_LABEL, buildAnalysisPrompt, buildExtractPrompt, buildFactsPrompt, buildNotesPrompt, emptyContext, getIndustry, normalizeProfile, type BusinessProfile, type CompanyContext, type Lens } from '../finance/prompts';
 import { mapStatements } from '../finance/mapper';
 import { runChecks, summarizeChecks } from '../finance/checks';
@@ -86,6 +87,8 @@ export default function FinancialAnalysis() {
   // Company context sent with every prompt. The user can set ticker, industry and lens before
   // extraction; extraction and the notes fill the rest; the user confirms it before analysis.
   const [ctx, setCtx] = useState<CompanyContext>(emptyContext);
+  /** Numbers in the AI analysis checked against the numbers the prompt supplied. */
+  const [numberCheck, setNumberCheck] = useState<CommentaryCheck | null>(null);
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [statementForm, setStatementForm] = useState<string>('corporate');
   const [activeTab, setActiveTab] = useState<TabKey>('sheet-0');
@@ -340,6 +343,7 @@ export default function FinancialAnalysis() {
         ? ''
         : '\n\n---\n_Lưu ý: lần phân tích này không dùng được Google Search (hết hạn mức miễn phí), nên chỉ dựa trên số liệu báo cáo và kiến thức sẵn có của mô hình._';
       setResult((analysis.text || 'Không thể tạo phân tích.') + groundingNote);
+      setNumberCheck(analysis.text ? checkCommentary(analysis.text, prompt) : null);
       setAnalysisError(null);
       setAppState('result');
     } catch (err: any) {
@@ -1354,7 +1358,17 @@ export default function FinancialAnalysis() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Phân tích định tính (AI)</h3>
-                  <p className="text-sm text-slate-500">Do Gemini viết dựa trên số liệu, chỉ số và điểm đã tính bằng code; là nhận định tham khảo, chưa được kiểm chứng bằng code.</p>
+                  <p className="text-sm text-slate-500">Do Gemini viết dựa trên số liệu, chỉ số và điểm đã tính bằng code ({LENS_LABEL[ctx.lens].toLowerCase()}, ngành {getIndustry(ctx.industry).label.toLowerCase()}); là nhận định tham khảo.</p>
+                  {numberCheck && numberCheck.checked > 0 && (
+                    <div className={`mt-2 text-xs rounded-md px-3 py-2 ${numberCheck.unmatched.length ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                      Kiểm chứng bằng code: {numberCheck.matched}/{numberCheck.checked} con số có đơn vị trong bài khớp với số liệu hệ thống đã cung cấp.
+                      {numberCheck.unmatched.length > 0 && (
+                        <ul className="mt-1 list-disc pl-5">
+                          {numberCheck.unmatched.slice(0, 8).map((u, i) => <li key={i}><b>{u.text}</b> không truy được nguồn: “…{u.context}…”</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-indigo-600 hover:prose-a:text-indigo-700 prose-li:marker:text-indigo-500">

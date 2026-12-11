@@ -3,7 +3,7 @@
  *
  * The analysis prompt (prompts.ts) tells the model to quote only figures that appear in the
  * data block. This module verifies that after the fact: every number in the commentary that
- * carries a unit (%, lần/x, ngày, tỷ/nghìn tỷ/triệu đồng) must match, after rounding to the
+ * carries a unit (%, lần/x, ngày, tỷ/nghìn tỷ/triệu đồng, VND) must match, after rounding to the
  * precision the model wrote, a number of the same kind in the prompt. A number that matches
  * nothing is listed so the user can see it, instead of trusting it silently.
  *
@@ -29,7 +29,7 @@ export interface Quantity {
 
 // number: 1.234.567,89 | 12,3 | 0.85 (some models answer with an English decimal point) | 123
 const NUM = String.raw`[-+−]?\d{1,3}(?:\.\d{3})+(?:,\d+)?|[-+−]?\d+(?:[,.]\d+)?`;
-const UNIT = String.raw`%|lần|x\b|ngày|nghìn\s+tỷ(?:\s+đồng)?|ngàn\s+tỷ(?:\s+đồng)?|tỷ(?:\s+đồng)?|triệu(?:\s+đồng)?`;
+const UNIT = String.raw`%|lần|x\b|ngày|nghìn\s+tỷ(?:\s+đồng)?|ngàn\s+tỷ(?:\s+đồng)?|tỷ(?:\s+đồng)?|triệu(?:\s+đồng)?|VND|VNĐ|đồng`;
 const RE = new RegExp(String.raw`(${NUM})\s*(${UNIT})`, 'giu');
 
 function parseNum(raw: string): { value: number; decimals: number } | null {
@@ -56,6 +56,7 @@ export function extractQuantities(text: string): Quantity[] {
     else if (u === 'ngày') kind = 'days';
     else if (u.startsWith('nghìn') || u.startsWith('ngàn')) { kind = 'bn'; scale = 1000; }
     else if (u.startsWith('triệu')) { kind = 'bn'; scale = 0.001; }
+    else if (u === 'vnd' || u === 'vnđ' || u === 'đồng') { kind = 'bn'; scale = 1e-9; }
     else kind = 'bn';
     out.push({ kind, value: n.value * scale, decimals: n.decimals, scale, text: m[0], index: m.index ?? 0 });
   }

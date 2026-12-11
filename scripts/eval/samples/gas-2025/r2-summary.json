@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-11T13:47:27.568Z",
+  "report": "PV GAS FY2025 audited consolidated",
+  "identities": "79 pass, 0 fail",
+  "facts": {
+    "model": "?",
+    "seconds": 0,
+    "profile": {
+      "principalActivities": "Hoạt động chính của Tổng Công ty bao gồm thu gom, nhập khẩu, vận chuyển, tàng trữ, chế biến, phân phối, kinh doanh khí và các sản phẩm khí.",
+      "ticker": "GAS",
+      "industry": "utilities_power_gas_water",
+      "page": 14,
+      "quote": "Hoạt động chính của Tổng Công ty bao gồm thu gom, nhập khẩu, vận chuyển, tàng trữ, chế biến, phân phối, kinh doanh khí và các sản phẩm khí."
+    },
+    "facts": {
+      "auditOpinion": {
+        "type": "unqualified",
+        "emphasisOfMatter": false,
+        "page": 8,
+        "quote": "Theo ý kiến của chúng tôi, báo cáo tài chính hợp nhất đã phản ánh trung thực và hợp lý, trên các khía cạnh trọng yếu, tình hình tài chính hợp nhất của Tổng Công ty tại ngày 31 tháng 12 năm 2025, cũng như kết quả hoạt động kinh doanh hợp nhất và tình hình lưu chuyển tiền tệ hợp nhất cho năm tài chính kết thúc cùng ngày"
+      },
+      "relatedPartyReceivables": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      },
+      "relatedPartyRevenue": {
+        "current": "28.917.992.325.683",
+        "prior": "18.721.078.992.983",
+        "page": 57,
+        "quote": "Doanh thu với các bên liên quan chủ yếu (chi tiết tại Thuyết minh số 36): 28.917.992.325.683"
+      },
+      "staffAdvances": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      },
+      "pledgedAssets": {
+        "current": null,
+        "prior": null,
+        "page": 36,
+        "quote": "Tại ngày 31 tháng 12 năm 2025, tài sản cố định hữu hình của Tổng Công ty với nguyên giá và giá trị còn lại lần lượt là 319.639.035.653 VND và 33.400.501.839 VND... đã được dùng để làm tài sản thế chấp cho các khoản vay của Tổng Công ty"
+      },
+      "guaranteesForOthers": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      }
+    }
+  },
+  "results": {
+    "investment": {
+      "new": {
+        "model": "gemini-4-hydrogen",
+        "grounded": false,
+        "seconds": 96,
+        "promptChars": 24079,
+        "numbersChecked": 129,
+        "numbersMatched": 129,
+        "unmatched": [],
+        "sections": "7/7",
+        "industryTerms": "4/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": false,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 2063
+      },
+      "legacy": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 80,
+        "promptChars": 39704,
+        "numbersChecked": 75,
+        "numbersMatched": 71,
+        "unmatched": [
+          {
+            "text": "10.590,1 tỷ",
+            "context": "uế (LNST) tăng **9,3%**, đạt **11.571,6 tỷ VND** (năm 2024: 10.590,1 tỷ VND). Về chất lượng dữ liệu"
+          },
+          {
+            "text": "93.568,2 tỷ",
+            "context": "y tài chính gốc chỉ khoảng 3.782,8 tỷ VND trên tổng tài sản 93.568,2 tỷ VND. * **Khả năng trả nợ vư"
+          },
+          {
+            "text": "37 x",
+            "context": "vụ Nợ Tiềm tàng Chưa Trích lập Dự phòng * Thuyết minh số 37 xác nhận nghĩa vụ thu dọn, khôi"
+          },
+          {
+            "text": "13.040,2 tỷ",
+            "context": "ông đáng kể và khả năng tạo dòng tiền hoạt động xuất sắc (**13.040,2 tỷ VND** năm 2025). Doanh nghiệp"
+          }
+        ],
+        "sections": "4/7",
+        "industryTerms": "3/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": false,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 1845
+      }
+    },
+    "credit": {
+      "new": {
+        "model": "gemini-4-hydrogen",
+        "grounded": false,
+        "seconds": 79,
+        "promptChars": 26022,
+        "numbersChecked": 116,
+        "numbersMatched": 116,
+        "unmatched": [],
+        "sections": "7/7",
+        "industryTerms": "5/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": true,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 2108
+      },
+      "legacy": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 42,
+        "promptChars": 39704,
+        "numbersChecked": 94,
+        "numbersMatched": 86,
+        "unmatched": [
+          {
+            "text": "103.564,1 tỷ",
+            "context": "1 tỷ VND**, tăng trưởng ấn tượng **30,5%** so với năm 2024 (103.564,1 tỷ VND). Sự tăng trưởng này đến"
+          },
+          {
+            "text": "10.590,1 tỷ",
+            "context": "T) vẫn tăng **9,3%**, đạt **11.571,6 tỷ VND** (năm 2024 đạt 10.590,1 tỷ VND). Biên lợi nhuận ròng duy"
+          },
+          {
+            "text": "6.876,5 tỷ",
+            "context": "**39.767,0 tỷ VND** (trong đó Tiền và tương đương tiền đạt 6.876,5 tỷ VND, Đầu tư tài chính ngắn hạ"
+          },
+          {
+            "text": "32.890,6 tỷ",
+            "context": "ương tiền đạt 6.876,5 tỷ VND, Đầu tư tài chính ngắn hạn đạt 32.890,6 tỷ VND). * **Đòn bẩy tài chín"
+          },
+          {
+            "text": "13.040,2 tỷ",
+            "context": "ận:** Dòng tiền thuần từ hoạt động kinh doanh bứt phá lên **13.040,2 tỷ VND** (tăng 44,3% so với 9.03"
+          },
+          {
+            "text": "9.035,2 tỷ",
+            "context": "nh doanh bứt phá lên **13.040,2 tỷ VND** (tăng 44,3% so với 9.035,2 tỷ VND năm 2024). Tỷ lệ **CFO /"
+          },
+          {
+            "text": "1.270 tỷ",
+            "context": "ặt lớn mang lại nguồn thu lãi tiền gửi ngân hàng ổn định (> 1.270 tỷ VND/năm). * **Chất lượng dò"
+          },
+          {
+            "text": "12.300 tỷ",
+            "context": "lực Ô Môn – yếu tố quyết định hiệu quả của khoản đầu tư hơn 12.300 tỷ VND cam kết vào đường ống Lô"
+          }
+        ],
+        "sections": "1/7",
+        "industryTerms": "5/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": false,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 2180
+      }
+    }
+  }
+}

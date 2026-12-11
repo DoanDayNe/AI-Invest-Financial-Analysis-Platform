@@ -146,9 +146,9 @@ NHIỆM VỤ: đọc ba báo cáo chính (Bảng cân đối kế toán mẫu B0
 QUY TẮC:
 1. "companyName": tên đầy đủ in trên báo cáo. "unit": đơn vị tính in trên báo cáo (ví dụ "VND", "triệu VND"). "reportScope": "consolidated" nếu tiêu đề có chữ "hợp nhất", "separate" nếu là báo cáo riêng, "unknown" nếu không rõ. "statementForm": "corporate" cho mẫu doanh nghiệp B01-DN (Thông tư 200/202); "bank", "securities", "insurance" nếu là mẫu của tổ chức tín dụng, công ty chứng khoán, doanh nghiệp bảo hiểm; "other" nếu khác.
 2. Mỗi báo cáo là MỘT phần tử của \`dynamicSheets\` (gộp các trang nối tiếp của cùng một báo cáo), \`sheetType\` là "balance_sheet", "income_statement" hoặc "cash_flow". Không tạo bảng nào khác.
-3. MÃ SỐ: ghi Mã số in trên báo cáo vào \`code\` (ví dụ "110", "270", "01", "421a"), giữ nguyên chữ cái hậu tố. Dòng không có mã số (tiêu đề nhóm) thì để chuỗi rỗng. Không đưa cột "Mã số" và cột "Thuyết minh" vào \`cells\` hay \`headers\`.
+3. MÃ SỐ: ghi Mã số in trên báo cáo vào \`code\` (ví dụ "110", "270", "01", "421a"), giữ nguyên chữ cái hậu tố. Dòng không có mã số (tiêu đề nhóm) thì để chuỗi rỗng. Nếu báo cáo in cùng một Mã số trên nhiều dòng (ví dụ hai dòng chi tiết cùng mã 02), chép đủ từng dòng với mã đó, không gộp. Không đưa cột "Mã số" và cột "Thuyết minh" vào \`cells\` hay \`headers\`.
 4. CỘT: \`cells\` = [tên khoản mục, số kỳ này, số kỳ trước], đúng thứ tự cột trên báo cáo (Bảng cân đối: "Số cuối năm/kỳ" rồi "Số đầu năm/kỳ"; hai báo cáo còn lại: "Năm nay/Kỳ này" rồi "Năm trước/Kỳ trước"). \`headers\` = ["Chỉ tiêu", tên cột kỳ này, tên cột kỳ trước] như in trên báo cáo. Tên khoản mục không kèm công thức, ví dụ ghi "Tài sản ngắn hạn" chứ không ghi "Tài sản ngắn hạn (100 = 110 + 120 + ...)".
-5. SỐ LIỆU: chép đúng từng chữ số in trên báo cáo, dùng dấu chấm phân cách hàng nghìn ("9.000.000.000"); số âm in trong ngoặc thì giữ ngoặc "(9.000.000.000)"; ô in dấu gạch "-" hoặc để trống thì ghi "-". Không quy đổi đơn vị, không làm tròn, không tự cộng.
+5. SỐ LIỆU: chép đúng từng chữ số in trên báo cáo, dùng dấu chấm phân cách hàng nghìn ("9.000.000.000"); số in trong ngoặc thì giữ nguyên ngoặc "(9.000.000.000)", kể cả khi báo cáo in các dòng chi phí trong ngoặc; ô in dấu gạch "-" hoặc để trống thì ghi "-". Không quy đổi đơn vị, không làm tròn, không tự cộng.
 6. PHÂN CẤP \`indentLevel\` (chỉ để hiển thị): 0 cho các dòng tổng lớn (TÀI SẢN NGẮN HẠN, TÀI SẢN DÀI HẠN, TỔNG CỘNG TÀI SẢN, NỢ PHẢI TRẢ, VỐN CHỦ SỞ HỮU, TỔNG CỘNG NGUỒN VỐN; Doanh thu thuần, Lợi nhuận gộp, Lợi nhuận thuần từ HĐKD, Tổng lợi nhuận trước thuế, Lợi nhuận sau thuế; Lưu chuyển tiền thuần từ hoạt động kinh doanh/đầu tư/tài chính và Lưu chuyển tiền thuần trong năm); 1 cho nhóm con (ví dụ "Tiền và các khoản tương đương tiền"); 2 cho dòng chi tiết.
 7. CHỈ trích xuất. Không tính chỉ số, không thêm nhận xét: hệ thống sẽ tự kiểm tra đẳng thức kế toán (270 = 440, 100 = 110 + 120 + 130 + 140 + 150, ...) bằng code, nên một chữ số sai sẽ bị phát hiện.${hint ? `\n8. LƯU Ý NGÀNH: ${hint}` : ''}`;
   if (userFeedback.trim()) {
@@ -275,7 +275,8 @@ Trình bày theo đúng 7 mục sau, mỗi mục 2-5 gạch đầu dòng:
 7. **Báo cáo bộ phận**: doanh thu, lợi nhuận theo mảng hoặc khu vực, mảng nào đóng góp chính.
 
 QUY TẮC:
-- Mỗi gạch đầu dòng ghi số thuyết minh hoặc trang làm nguồn, ví dụ "(TM 15, tr. 42)".
+- Mỗi gạch đầu dòng ghi số thuyết minh và số trang của FILE PDF (đếm từ 1, không phải số trang in ở chân trang) làm nguồn, ví dụ "(TM 15, tr. PDF 42)".
+- Mỗi con số phải lấy từ đúng câu hoặc dòng mô tả nó. Một đoạn thuyết minh thường có nhiều số liền nhau cho các nội dung khác nhau (ví dụ tài sản thế chấp và tài sản tạm tăng giá chưa quyết toán): không ghép số của câu này cho nội dung của câu khác. Không chắc thì không ghi số.
 - Chép số liệu đúng như in trên thuyết minh, kèm đơn vị; KHÔNG tự cộng, trừ hay tính tỷ lệ (hệ thống tính bằng code).
 - In đậm các dấu hiệu rủi ro (red flag). Với đặc điểm vốn bình thường của ngành (xem ĐẶC THÙ NGÀNH), không gọi là rủi ro trừ khi thuyết minh cho thấy bất thường.
 - Mục nào không có thông tin, ghi "Không thấy thông tin trong tài liệu". Tuyệt đối không suy đoán, không bổ sung kiến thức bên ngoài về doanh nghiệp.`;
@@ -352,11 +353,15 @@ export function structureLines(fs: FinancialStatements): string[] {
     if (n === null || d === null || d === 0) return;
     out.push(`- ${label}: ${fmtPct(n / d)}`);
   };
+  share('100', '270', 'Tài sản ngắn hạn / Tổng tài sản (100/270)', bs);
   share('140', '270', 'Hàng tồn kho / Tổng tài sản (140/270)', bs);
   share('220', '270', 'Tài sản cố định / Tổng tài sản (220/270)', bs);
   share('240', '270', 'Tài sản dở dang dài hạn / Tổng tài sản (240/270)', bs);
   share('110', '270', 'Tiền / Tổng tài sản (110/270)', bs);
   share('400', '440', 'Vốn chủ sở hữu / Tổng nguồn vốn (400/440)', bs);
+  const cash = bs?.['110']?.values[0] ?? null;
+  const st = bs?.['120']?.values[0] ?? null;
+  if (cash !== null && st !== null) out.push(`- Tiền và đầu tư tài chính ngắn hạn (110 + 120): ${fmtBn(cash + st, fs.unitMultiplier)}`);
   share('25', '10', 'Chi phí bán hàng / Doanh thu thuần (25/10)', is);
   share('26', '10', 'Chi phí QLDN / Doanh thu thuần (26/10)', is);
   return out;
@@ -427,7 +432,14 @@ export function buildAnalysisPrompt(input: AnalysisInput): string {
   const run = passed + failed.length;
   const credit = ctx.lens === 'credit';
   const ratioLines = ratios
-    .map((r) => `- ${r.name} [${r.formula}]: ${r.values.map((v) => `${v.periodLabel}: ${v.value === null ? `N/A (${v.note ?? 'thiếu số liệu'})` : fmtValue(v.value, r.unit)}`).join('; ')}`)
+    .map((r) => {
+      const vals = r.values.map((v) => `${v.periodLabel}: ${v.value === null ? `N/A (${v.note ?? 'thiếu số liệu'})` : fmtValue(v.value, r.unit)}`).join('; ');
+      const [cur, pri] = [r.values[0]?.value ?? null, r.values[1]?.value ?? null];
+      // Percentage-point change for % ratios, computed here so the model does not subtract.
+      const pp = r.unit === '%' && cur !== null && pri !== null ? `; thay đổi ${cur - pri >= 0 ? '+' : ''}${vi((cur - pri) * 100, 1)} điểm %` : '';
+      const sign = r.id === 'net_debt' && cur !== null && cur < 0 ? ' (số âm: tiền và đầu tư ngắn hạn lớn hơn nợ vay, tức DN có tiền ròng)' : '';
+      return `- ${r.name} [${r.formula}]: ${vals}${pp}${sign}`;
+    })
     .join('\n');
   const benchRows = benchmark.rows.filter((c) => c.industry !== null);
 
@@ -473,13 +485,15 @@ ${notesSummary?.trim() || 'Không có.'}
 ${LENS_TASK[ctx.lens]}
 
 [QUY TẮC BẮT BUỘC]
-1. Chỉ dùng con số có trong dữ liệu trên, chép đúng như đã ghi (cùng đơn vị, cùng số chữ số thập phân). KHÔNG tự tính thêm tỷ lệ, chênh lệch, tốc độ tăng hay tổng nào. Cần một con số không có sẵn thì viết "chưa có số liệu".
+1. Chỉ dùng con số có trong dữ liệu trên, chép đúng như đã ghi (cùng đơn vị, cùng số chữ số thập phân). KHÔNG tự tính thêm tỷ lệ, tỷ trọng, chênh lệch, số điểm % thay đổi, tốc độ tăng hay tổng nào. Số liệu từ thuyết minh thì chép đúng như tóm tắt thuyết minh và ghi rõ là số thuyết minh. Cần một con số không có sẵn thì viết "chưa có số liệu".
 2. Chỉ số ghi N/A, điểm ghi "CHƯA TÍNH" hoặc "CHỈ THAM KHẢO": nói rõ lý do, không suy diễn kết luận từ chúng.
 3. Nếu có đẳng thức kế toán không khớp: cảnh báo ngay trong mục 1 rằng các số liên quan có thể chưa chính xác.
 4. Diễn giải mọi chỉ số theo ĐẶC THÙ NGÀNH ở trên: không gọi một đặc điểm bình thường của ngành là rủi ro; ngược lại phải nêu rõ khi số liệu lệch khỏi đặc điểm đó.
 5. Phân biệt rõ dữ kiện (có số làm căn cứ) với nhận định (dùng "có thể", "cần kiểm tra thêm").
+8. Không tự đưa ra ngưỡng hay chuẩn so sánh không có trong dữ liệu (ví dụ "ngưỡng thông lệ DSCR 1,2 lần", "trung bình ngành 15%"): chỉ so với nhãn đánh giá và mốc đã cung cấp.
+9. Khi số trong TÓM TẮT THUYẾT MINH khác với dữ kiện ở mục CỜ ĐỎ (người dùng đã soát), dùng số ở mục CỜ ĐỎ và nêu là có chênh lệch cần kiểm tra.
 6. Thông tin bên ngoài báo cáo (tin tức, giá hàng hóa, chính sách) chỉ dùng để giải thích bối cảnh, ghi nguồn trong ngoặc vuông dạng [nguồn ngoài: tên nguồn], và không dùng thay số liệu báo cáo.
-7. Không lặp lại bảng số liệu; đưa số vào câu phân tích. Độ dài khoảng 700-1.100 từ.`;
+7. Không lặp lại bảng số liệu; đưa số vào câu phân tích, chọn số quan trọng nhất thay vì liệt kê hết. Mỗi mục tối đa khoảng 170 từ, cả bài tối đa khoảng 1.200 từ.`;
 }
 
 export { INDUSTRIES, getIndustry };

@@ -141,6 +141,10 @@ describe('commentary check', () => {
     const r = checkCommentary('Biên lợi nhuận ròng là 12,7% và DSCR đạt 3,1 lần.', source);
     expect(r.unmatched.map((u) => u.text)).toEqual(['12,7%', '3,1 lần']);
   });
+  it('reads raw VND amounts from the notes as the same quantity', () => {
+    const r = checkCommentary('Chi phí XDCB dở dang 2.876,9 tỷ đồng.', 'XDCB dở dang: 2.876.892.162.239 VND');
+    expect(r).toMatchObject({ checked: 1, matched: 1 });
+  });
   it('skips sentences marked as outside information', () => {
     const r = checkCommentary('Giá dầu Brent giảm 15% trong năm [nguồn ngoài: Reuters]. ROE 18,4%.', source);
     expect(r).toMatchObject({ checked: 1, matched: 1 });
