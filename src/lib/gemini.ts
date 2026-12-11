@@ -14,7 +14,7 @@ export const Type = {
   BOOLEAN: 'BOOLEAN',
 } as const;
 
-export type Task = 'extract' | 'extract_second_opinion' | 'notes' | 'analysis';
+export type Task = 'extract' | 'extract_second_opinion' | 'notes' | 'notes_facts' | 'analysis';
 type Part = { text?: string; inlineData?: { data: string; mimeType: string } };
 
 export interface GenerateResult {

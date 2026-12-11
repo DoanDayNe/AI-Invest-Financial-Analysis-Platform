@@ -10,7 +10,7 @@
  * Models can be overridden without a code change through GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
  */
 
-export type Task = 'extract' | 'extract_second_opinion' | 'notes' | 'analysis';
+export type Task = 'extract' | 'extract_second_opinion' | 'notes' | 'notes_facts' | 'analysis';
 
 type Part = { text?: string; inlineData?: { data: string; mimeType: string } };
 export interface GenerateRequest {
@@ -33,6 +33,8 @@ const TASKS: Record<Task, { temperature: number; thinkingLevel: 'low' | 'high'; 
   // Re-read after a failed accounting identity: the most accurate model in the benchmark first.
   extract_second_opinion: { temperature: 0, thinkingLevel: 'low', json: true, search: false },
   notes: { temperature: 0.2, thinkingLevel: 'low', json: false, search: false },
+  // Footnote facts for the red-flag engine (src/finance/footnotes.ts): copy only, JSON schema.
+  notes_facts: { temperature: 0, thinkingLevel: 'low', json: true, search: false },
   analysis: { temperature: 0.7, thinkingLevel: 'high', json: false, search: true },
 };
 
