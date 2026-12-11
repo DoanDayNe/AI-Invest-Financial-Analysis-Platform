@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download, ShieldCheck, ShieldAlert, Calculator } from 'lucide-react';
+import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download, ShieldCheck, ShieldAlert, Calculator, Flag } from 'lucide-react';
 import { generate, Type } from '../lib/gemini';
 import { mapStatements } from '../finance/mapper';
 import { runChecks, summarizeChecks } from '../finance/checks';
 import { buildChartData, computeRatios, formatRatio } from '../finance/ratios';
 import { computeScores, type ScoreResult, type ScoreTone } from '../finance/scores';
 import { buildInsights } from '../finance/insights';
+import { AMOUNT_KEYS, AMOUNT_LABELS, FOOTNOTE_PROMPT, FOOTNOTE_SCHEMA, computeRedFlags, formatFlagValue, normalizeFacts, type FootnoteFacts } from '../finance/footnotes';
 import type { ExtractedData } from '../finance/types';
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -14,7 +15,7 @@ import { saveAs } from 'file-saver';
 
 type AppState = 'upload' | 'verification' | 'result';
 
-// Tab keys: `sheet-<index>`, 'ratios', 'scores', 'checks', 'notes'
+// Tab keys: `sheet-<index>`, 'ratios', 'scores', 'flags', 'checks', 'notes'
 type TabKey = string;
 
 const TONE_CLASS: Record<ScoreTone, string> = {
@@ -44,6 +45,8 @@ export default function FinancialAnalysis() {
   const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [notesSummary, setNotesSummary] = useState<string | null>(null);
+  const [footnoteFacts, setFootnoteFacts] = useState<FootnoteFacts | null>(null);
+  const [preAuditNpat, setPreAuditNpat] = useState('');
   const [feedback, setFeedback] = useState("");
   const [activeTab, setActiveTab] = useState<TabKey>('sheet-0');
 
@@ -54,6 +57,10 @@ export default function FinancialAnalysis() {
   const failedChecks = useMemo(() => checks.filter((c) => c.status === 'fail'), [checks]);
   const ratios = useMemo(() => computeRatios(statements), [statements]);
   const scores = useMemo(() => computeScores(statements, checks), [statements, checks]);
+  const redFlags = useMemo(
+    () => (footnoteFacts ? computeRedFlags(statements, { facts: footnoteFacts, preAuditNpat, checks }) : []),
+    [statements, footnoteFacts, preAuditNpat, checks],
+  );
   const insights = useMemo(() => buildInsights(statements, ratios, scores, checks), [statements, ratios, scores, checks]);
   const chartData = useMemo(() => buildChartData(statements), [statements]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -91,7 +98,10 @@ export default function FinancialAnalysis() {
     
     setIsProcessing(true);
     setError(null);
-    if (!userFeedback) setNotesSummary(null);
+    if (!userFeedback) {
+      setNotesSummary(null);
+      setFootnoteFacts(null);
+    }
     
     try {
       let imagesToExtract: { inlineData: { data: string, mimeType: string } }[] = [];
@@ -228,13 +238,23 @@ YÊU CẦU ĐẦU RA:
             ];
           }
 
-          try {
-            const notesParts = typeof notesContents === 'string' ? [{ text: notesContents }] : notesContents;
-            const notesText = (await generate('notes', notesParts)).text;
-            setNotesSummary(notesText || null);
-          } catch (e) {
-            console.error("Notes extraction failed", e);
-          }
+          // Footnote facts for the red-flag engine need page numbers, so the model reads the file itself.
+          const factsParts = base64File
+            ? [{ inlineData: { data: base64File, mimeType: file.type || 'application/pdf' } }, { text: FOOTNOTE_PROMPT }]
+            : null;
+          const [notesRes, factsRes] = await Promise.allSettled([
+            generate('notes', typeof notesContents === 'string' ? [{ text: notesContents }] : notesContents),
+            factsParts ? generate('notes_facts', factsParts, FOOTNOTE_SCHEMA) : Promise.reject(new Error('no file')),
+          ]);
+          if (notesRes.status === 'fulfilled') setNotesSummary(notesRes.value.text || null);
+          else console.error('Notes extraction failed', notesRes.reason);
+          if (factsRes.status === 'fulfilled') {
+            try {
+              setFootnoteFacts(normalizeFacts(JSON.parse(factsRes.value.text || '{}')));
+            } catch (e) {
+              console.error('Footnote facts were not valid JSON', e);
+            }
+          } else console.error('Footnote facts extraction failed', factsRes.reason);
         }
 
         setAppState('verification');
@@ -282,6 +302,9 @@ ${scoreLines}
 
 [KẾT QUẢ KIỂM TRA ĐẲNG THỨC KẾ TOÁN: ${checkSummary.pass}/${checkSummary.run} khớp]:
 ${checkLines}
+
+[CỜ ĐỎ TỪ THUYẾT MINH - DỮ KIỆN DO NGƯỜI DÙNG ĐÃ SOÁT, TỶ LỆ VÀ ĐÁNH GIÁ TÍNH BẰNG CODE]:
+${redFlags.length ? redFlags.map((f) => `- ${f.name}: ${formatFlagValue(f)} → ${f.label}${f.inconsistency ? ' (MÂU THUẪN: ' + f.inconsistency + ')' : ''} [${f.basis}]${f.evidence.length ? ' Nguồn: ' + f.evidence.join('; ') : ''}`).join('\n') : '- Chưa trích xuất được dữ kiện thuyết minh.'}
 
 [TÓM TẮT THUYẾT MINH RỦI RO]:
 ${notesSummary ? notesSummary : 'Không có dữ liệu thuyết minh'}
@@ -430,6 +453,14 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
       row.getCell(3).numFmt = sc.unit === '%' ? '0.0%' : '0.00';
     });
     scoreSheet.columns.forEach((col, i) => { col.width = [24, 40, 16, 28, 60, 60, 24][i] ?? 18; });
+
+    // Footnote red flags
+    if (redFlags.length) {
+      const flagSheet = workbook.addWorksheet('Cờ đỏ thuyết minh');
+      flagSheet.addRow(['Cờ', 'Giá trị', 'Đánh giá', 'Công thức', 'Căn cứ', 'Nguồn trong báo cáo', 'Thiếu dữ liệu']).font = { bold: true };
+      redFlags.forEach((f) => flagSheet.addRow([f.name, formatFlagValue(f), f.inconsistency ?? f.label, f.formula, f.basis, f.evidence.join('; '), f.missing.join(', ')]));
+      flagSheet.columns.forEach((col, i) => { col.width = [40, 18, 40, 50, 60, 50, 30][i] ?? 18; });
+    }
 
     // Accounting identity checks
     const checkSheet = workbook.addWorksheet('Kiểm tra kế toán');
@@ -608,6 +639,16 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
               >
                 <ShieldAlert className="w-4 h-4" /> Tín dụng &amp; Forensic
               </button>
+              {footnoteFacts && (
+                <button
+                  onClick={() => setActiveTab('flags')}
+                  className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
+                    activeTab === 'flags' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <Flag className="w-4 h-4" /> Cờ đỏ thuyết minh
+                </button>
+              )}
               <button
                 onClick={() => setActiveTab('checks')}
                 className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
@@ -710,6 +751,66 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                     <p className="text-[11px] text-slate-400 mt-2">Nguồn: {sc.source}</p>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {activeTab === 'flags' && footnoteFacts && (
+              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
+                <p className="text-xs text-slate-500">
+                  AI chỉ chép dữ kiện từ thuyết minh kèm số trang; mọi tỷ lệ và đánh giá dưới đây tính bằng code. Hãy đối chiếu từng số với trang được dẫn và sửa nếu sai. Đơn vị: {statements.unitLabel}.
+                </p>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-800">LNST trước kiểm toán</span>
+                  <span className="block text-xs text-slate-500 mb-1">Không có trong BCTC đã kiểm toán: lấy từ BCTC tự lập (quý 4 hoặc năm chưa kiểm toán), cùng đơn vị.</span>
+                  <input value={preAuditNpat} onChange={(e) => setPreAuditNpat(e.target.value)} placeholder="Ví dụ 12.345.678" className="w-64 border border-slate-300 rounded-md px-2 py-1 text-sm tabular-nums" />
+                </label>
+                {redFlags.map((f) => (
+                  <div key={f.id} className="border border-slate-100 rounded-lg p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{f.name}</span>
+                      <div className="flex items-center gap-3">
+                        {f.unit !== 'opinion' && <span className="text-lg font-bold tabular-nums text-slate-900">{formatFlagValue(f)}</span>}
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${TONE_CLASS[f.tone]}`}>{f.label}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1 font-mono">{f.formula}</p>
+                    {f.inconsistency && <p className="text-xs text-red-600 mt-2">{f.inconsistency}</p>}
+                    {f.missing.length > 0 && !f.blocked && <p className="text-xs text-red-600 mt-2">Thiếu: {f.missing.join(', ')}</p>}
+                    {f.evidence.length > 0 && <p className="text-xs text-slate-600 mt-2">Nguồn: {f.evidence.join('; ')}</p>}
+                    <p className="text-[11px] text-slate-400 mt-2">Căn cứ: {f.basis}</p>
+                  </div>
+                ))}
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-800 mb-2">Dữ kiện AI trích từ thuyết minh (có thể sửa)</h4>
+                  <table className="w-full text-xs text-slate-700">
+                    <thead className="bg-slate-100">
+                      <tr>
+                        <th className="px-2 py-2 text-left">Dữ kiện</th>
+                        <th className="px-2 py-2 text-right">Cuối kỳ</th>
+                        <th className="px-2 py-2 text-right">Đầu kỳ</th>
+                        <th className="px-2 py-2 text-left">Trang, trích dẫn</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {AMOUNT_KEYS.map((k) => (
+                        <tr key={k} className="border-b border-slate-100">
+                          <td className="px-2 py-1">{AMOUNT_LABELS[k]}</td>
+                          {(['current', 'prior'] as const).map((col) => (
+                            <td key={col} className="px-2 py-1 text-right">
+                              <input
+                                value={footnoteFacts[k][col] ?? ''}
+                                placeholder="không thấy"
+                                onChange={(e) => setFootnoteFacts({ ...footnoteFacts, [k]: { ...footnoteFacts[k], [col]: e.target.value.trim() ? e.target.value : null } })}
+                                className="w-36 border border-slate-200 rounded px-1 py-0.5 text-right tabular-nums"
+                              />
+                            </td>
+                          ))}
+                          <td className="px-2 py-1 text-slate-500">{footnoteFacts[k].page ? `tr. ${footnoteFacts[k].page}` : '–'}{footnoteFacts[k].quote ? `: “${footnoteFacts[k].quote}”` : ''}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
