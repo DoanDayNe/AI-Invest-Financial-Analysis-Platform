@@ -8,10 +8,20 @@ import { computeScores, type ScoreResult, type ScoreTone } from '../finance/scor
 import { buildInsights } from '../finance/insights';
 import { AMOUNT_KEYS, AMOUNT_LABELS, FOOTNOTE_PROMPT, FOOTNOTE_SCHEMA, computeRedFlags, formatFlagValue, normalizeFacts, type FootnoteFacts } from '../finance/footnotes';
 import type { ExtractedData } from '../finance/types';
-import { BENCHMARK_METRICS, POSITION_LABEL, SIMILAR_BAND, compareToIndustry, emptyBenchmark, validateBenchmark, type IndustryBenchmark } from '../finance/benchmarks';
+import { BENCHMARK_METRICS, POSITION_LABEL, SIMILAR_BAND, compareToIndustry, compareToValues, emptyBenchmark, validateBenchmark, type IndustryBenchmark } from '../finance/benchmarks';
 import committedBenchmarks from '../finance/benchmarks/industry.json';
+import committedPeers from '../finance/benchmarks/peers.json';
+import { MIN_PEERS, buildSnapshot, industries, peerStats, type PeerSnapshot } from '../finance/peers';
 
 const BENCHMARK_STORAGE_KEY = 'ai-invest.industry-benchmarks.v1';
+const PEER_STORAGE_KEY = 'ai-invest.peer-snapshots.v1';
+const loadLocal = <T,>(key: string): T[] => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '[]');
+  } catch {
+    return [];
+  }
+};
 const POSITION_CLASS = { better: 'bg-emerald-50 text-emerald-700', worse: 'bg-red-50 text-red-700', similar: 'bg-slate-100 text-slate-600', na: 'bg-slate-100 text-slate-400' } as const;
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -53,18 +63,20 @@ export default function FinancialAnalysis() {
   const [footnoteFacts, setFootnoteFacts] = useState<FootnoteFacts | null>(null);
   const [preAuditNpat, setPreAuditNpat] = useState('');
   // Industry averages typed by the user (kept in this browser) plus any committed to the repo.
-  const [localBenchmarks, setLocalBenchmarks] = useState<IndustryBenchmark[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(BENCHMARK_STORAGE_KEY) || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const [localBenchmarks, setLocalBenchmarks] = useState<IndustryBenchmark[]>(() => loadLocal(BENCHMARK_STORAGE_KEY));
+  // Peer companies saved from this app, for the self-computed industry median.
+  const [localPeers, setLocalPeers] = useState<PeerSnapshot[]>(() => loadLocal(PEER_STORAGE_KEY));
+  useEffect(() => {
+    localStorage.setItem(PEER_STORAGE_KEY, JSON.stringify(localPeers));
+  }, [localPeers]);
+  const allPeers = useMemo(() => [...(committedPeers as PeerSnapshot[]), ...localPeers], [localPeers]);
+  const [peerForm, setPeerForm] = useState({ ticker: '', industry: '', reportNote: '' });
   useEffect(() => {
     localStorage.setItem(BENCHMARK_STORAGE_KEY, JSON.stringify(localBenchmarks));
   }, [localBenchmarks]);
   const benchmarks = useMemo(() => [...(committedBenchmarks as IndustryBenchmark[]), ...localBenchmarks], [localBenchmarks]);
-  const [benchmarkIndex, setBenchmarkIndex] = useState(0);
+  /** 'peer:<industry>' for the self-computed median, 'src:<index>' for a sourced dataset. */
+  const [benchmarkKey, setBenchmarkKey] = useState('');
   const [draftBenchmark, setDraftBenchmark] = useState<IndustryBenchmark>(emptyBenchmark);
   const [benchmarkErrors, setBenchmarkErrors] = useState<string[]>([]);
   const [feedback, setFeedback] = useState("");
@@ -81,14 +93,41 @@ export default function FinancialAnalysis() {
     () => (footnoteFacts ? computeRedFlags(statements, { facts: footnoteFacts, preAuditNpat, checks }) : []),
     [statements, footnoteFacts, preAuditNpat, checks],
   );
-  const selectedBenchmark = benchmarks[benchmarkIndex] ?? null;
-  const comparison = useMemo(() => (selectedBenchmark ? compareToIndustry(ratios, selectedBenchmark) : []), [ratios, selectedBenchmark]);
+  const peerIndustries = useMemo(() => industries(allPeers), [allPeers]);
+  const activeKey = benchmarkKey || (peerIndustries[0] ? `peer:${peerIndustries[0]}` : benchmarks.length ? 'src:0' : '');
+  const selectedBenchmark = activeKey.startsWith('src:') ? benchmarks[Number(activeKey.slice(4))] ?? null : null;
+  const selectedPeerIndustry = activeKey.startsWith('peer:') ? activeKey.slice(5) : null;
+  const peerResult = useMemo(
+    () => (selectedPeerIndustry ? peerStats(allPeers, selectedPeerIndustry, peerForm.ticker) : null),
+    [allPeers, selectedPeerIndustry, peerForm.ticker],
+  );
+  const comparison = useMemo(() => {
+    if (selectedBenchmark) return compareToIndustry(ratios, selectedBenchmark);
+    if (peerResult) return compareToValues(ratios, Object.fromEntries(peerResult.stats.map((x) => [x.ratioId, x.median])));
+    return [];
+  }, [ratios, selectedBenchmark, peerResult]);
+  const benchmarkLabel = selectedBenchmark
+    ? `Nguồn: ${selectedBenchmark.sourceName}, ${selectedBenchmark.industry}, kỳ ${selectedBenchmark.period}, lấy ngày ${selectedBenchmark.retrievedAt} (${selectedBenchmark.url}). Định nghĩa của nguồn có thể khác công thức của app.`
+    : peerResult
+      ? `Trung vị app tự tính từ ${peerResult.peers.length} DN ngành "${selectedPeerIndustry}" (${peerResult.peers.map((p) => `${p.ticker} ${p.period}`).join(', ')}), cùng công thức với app; cần tối thiểu ${MIN_PEERS} DN cho mỗi chỉ số.`
+      : '';
+  const savePeer = () => {
+    if (failedChecks.length || !peerForm.ticker.trim() || !peerForm.industry.trim()) return;
+    const snap = buildSnapshot(ratios, {
+      ticker: peerForm.ticker,
+      companyName: statements.companyName,
+      industry: peerForm.industry,
+      period: ratios[0]?.values[0]?.periodLabel ?? '',
+      reportNote: peerForm.reportNote,
+    });
+    setLocalPeers((xs) => [...xs.filter((x) => !(x.ticker === snap.ticker && x.period === snap.period)), snap]);
+  };
   const saveBenchmark = () => {
     const errors = validateBenchmark(draftBenchmark);
     setBenchmarkErrors(errors);
     if (errors.length) return;
     setLocalBenchmarks((xs) => [...xs, draftBenchmark]);
-    setBenchmarkIndex(benchmarks.length);
+    setBenchmarkKey(`src:${benchmarks.length}`);
     setDraftBenchmark(emptyBenchmark());
   };
   const insights = useMemo(() => buildInsights(statements, ratios, scores, checks), [statements, ratios, scores, checks]);
@@ -334,7 +373,7 @@ ${scoreLines}
 ${checkLines}
 
 [SO SÁNH VỚI TRUNG BÌNH NGÀNH - SỐ NGÀNH DO NGƯỜI DÙNG NHẬP TỪ NGUỒN CÔNG KHAI, CHÊNH LỆCH TÍNH BẰNG CODE]:
-${selectedBenchmark ? `Nguồn: ${selectedBenchmark.sourceName}, ${selectedBenchmark.industry}, kỳ ${selectedBenchmark.period}, lấy ngày ${selectedBenchmark.retrievedAt} (${selectedBenchmark.url}). Định nghĩa của nguồn có thể khác công thức của app.\n` + comparison.filter((c) => c.industry !== null).map((c) => `- ${c.name}: DN ${formatRatio(c.company, c.unit)} vs ngành ${formatRatio(c.industry, c.unit)} → ${POSITION_LABEL[c.position]}`).join('\n') : '- Chưa có số liệu ngành.'}
+${benchmarkLabel ? `${benchmarkLabel}\n` + comparison.filter((c) => c.industry !== null).map((c) => `- ${c.name}: DN ${formatRatio(c.company, c.unit)} vs ngành ${formatRatio(c.industry, c.unit)} → ${POSITION_LABEL[c.position]}`).join('\n') : '- Chưa có số liệu ngành.'}
 
 [CỜ ĐỎ TỪ THUYẾT MINH - DỮ KIỆN DO NGƯỜI DÙNG ĐÃ SOÁT, TỶ LỆ VÀ ĐÁNH GIÁ TÍNH BẰNG CODE]:
 ${redFlags.length ? redFlags.map((f) => `- ${f.name}: ${formatFlagValue(f)} → ${f.label}${f.inconsistency ? ' (MÂU THUẪN: ' + f.inconsistency + ')' : ''} [${f.basis}]${f.evidence.length ? ' Nguồn: ' + f.evidence.join('; ') : ''}`).join('\n') : '- Chưa trích xuất được dữ kiện thuyết minh.'}
@@ -488,9 +527,9 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
     scoreSheet.columns.forEach((col, i) => { col.width = [24, 40, 16, 28, 60, 60, 24][i] ?? 18; });
 
     // Industry comparison
-    if (selectedBenchmark) {
+    if (benchmarkLabel) {
       const indSheet = workbook.addWorksheet('So sánh ngành');
-      indSheet.addRow([`Nguồn: ${selectedBenchmark.sourceName} | ${selectedBenchmark.industry} | kỳ ${selectedBenchmark.period} | lấy ngày ${selectedBenchmark.retrievedAt} | ${selectedBenchmark.url}`]);
+      indSheet.addRow([benchmarkLabel]);
       indSheet.addRow(['Chỉ số', 'Công thức của app', 'Doanh nghiệp', 'Trung bình ngành', 'Chênh lệch tương đối', 'Đánh giá (góc nhìn chủ nợ)']).font = { bold: true };
       comparison.forEach((c) => indSheet.addRow([c.name, c.formula, formatRatio(c.company, c.unit), formatRatio(c.industry, c.unit), c.relative === null ? '' : `${(c.relative * 100).toFixed(1)}%`, POSITION_LABEL[c.position]]));
       indSheet.columns.forEach((col, i) => { col.width = [32, 50, 16, 18, 20, 26][i] ?? 18; });
@@ -807,13 +846,31 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             {activeTab === 'industry' && (
               <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
                 <p className="text-xs text-slate-500">
-                  Số trung bình ngành do bạn chép từ trang tài chính (Vietstock, FiinPro, CafeF...), mỗi bộ số bắt buộc có đường dẫn, ngày lấy và kỳ số liệu. App không tự ước lượng số ngành. Chỉ số của doanh nghiệp là kỳ này, tính bằng công thức của app; nguồn có thể định nghĩa khác (ví dụ ROE theo VCSH cuối kỳ), nên hãy so cột công thức trước khi kết luận. "Tương đương" nghĩa là lệch trong ±{SIMILAR_BAND * 100}%, là mốc đọc nhanh do app đặt.
+                  Hai loại số ngành: trung vị app tự tính từ BCTC các DN cùng ngành bạn đã lưu (cùng công thức, truy được từng DN), hoặc bộ số chép từ nguồn bên ngoài kèm đường dẫn, ngày lấy và kỳ. App không tự ước lượng số ngành. Nguồn bên ngoài có thể định nghĩa khác (ví dụ ROE theo VCSH cuối kỳ), nên hãy so cột công thức trước khi kết luận. "Tương đương" nghĩa là lệch trong ±{SIMILAR_BAND * 100}%, là mốc đọc nhanh do app đặt.
                 </p>
-                {benchmarks.length > 0 ? (
+                <div className="border border-indigo-100 bg-indigo-50/40 rounded-lg p-3 space-y-2">
+                  <p className="text-sm font-semibold text-slate-800">Lưu doanh nghiệp này vào bộ so sánh ngành</p>
+                  <p className="text-xs text-slate-500">Trung vị ngành được app tự tính từ các DN đã lưu cùng tên ngành (tối thiểu {MIN_PEERS} DN), bằng đúng công thức của app. Chỉ lưu được khi mọi đẳng thức kế toán khớp. Nên dùng BCTC năm đã kiểm toán.</p>
+                  <div className="flex flex-wrap gap-2 text-sm">
+                    <input placeholder="Mã CK, ví dụ GAS" value={peerForm.ticker} onChange={(e) => setPeerForm({ ...peerForm, ticker: e.target.value })} className="w-32 border border-slate-300 rounded-md px-2 py-1" />
+                    <input placeholder="Ngành (ICB), ví dụ Phân phối khí đốt" list="peer-industries" value={peerForm.industry} onChange={(e) => setPeerForm({ ...peerForm, industry: e.target.value })} className="w-64 border border-slate-300 rounded-md px-2 py-1" />
+                    <datalist id="peer-industries">{peerIndustries.map((x) => <option key={x} value={x} />)}</datalist>
+                    <input placeholder="Báo cáo, ví dụ BCTC hợp nhất kiểm toán 2025" value={peerForm.reportNote} onChange={(e) => setPeerForm({ ...peerForm, reportNote: e.target.value })} className="w-72 border border-slate-300 rounded-md px-2 py-1" />
+                    <button onClick={savePeer} disabled={failedChecks.length > 0 || !peerForm.ticker.trim() || !peerForm.industry.trim()} className="px-3 py-1.5 rounded-md bg-indigo-600 text-white disabled:opacity-40">Lưu DN</button>
+                    {localPeers.length > 0 && (
+                      <button onClick={() => saveAs(new Blob([JSON.stringify(localPeers, null, 2)], { type: 'application/json' }), 'peer-snapshots.json')} className="px-3 py-1.5 rounded-md border border-slate-300">Xuất JSON ({localPeers.length} DN)</button>
+                    )}
+                  </div>
+                  {failedChecks.length > 0 && <p className="text-xs text-red-600">Chưa lưu được: {failedChecks.length} đẳng thức kế toán không khớp.</p>}
+                </div>
+                {peerIndustries.length + benchmarks.length > 0 ? (
                   <>
-                    <select value={benchmarkIndex} onChange={(e) => setBenchmarkIndex(Number(e.target.value))} className="border border-slate-300 rounded-md px-2 py-1 text-sm">
+                    <select value={activeKey} onChange={(e) => setBenchmarkKey(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm">
+                      {peerIndustries.map((x) => (
+                        <option key={`peer:${x}`} value={`peer:${x}`}>Trung vị tự tính: {x}</option>
+                      ))}
                       {benchmarks.map((b, i) => (
-                        <option key={i} value={i}>{b.industry} · {b.sourceName} · kỳ {b.period}</option>
+                        <option key={`src:${i}`} value={`src:${i}`}>{b.industry} · {b.sourceName} · kỳ {b.period}</option>
                       ))}
                     </select>
                     {selectedBenchmark && (
@@ -822,13 +879,20 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                         {selectedBenchmark.definitionNote ? ` Định nghĩa của nguồn: ${selectedBenchmark.definitionNote}` : ''}
                       </p>
                     )}
+                    {peerResult && (
+                      <p className="text-xs text-slate-600">
+                        {peerResult.peers.length} DN trong nhóm (không tính chính DN đang phân tích): {peerResult.peers.map((p) => `${p.ticker} (${p.period}${p.reportNote ? `, ${p.reportNote}` : ''})`).join('; ') || 'chưa có'}.
+                        {peerResult.peers.length < MIN_PEERS && ` Cần thêm ${MIN_PEERS - peerResult.peers.length} DN nữa để tính trung vị.`}
+                      </p>
+                    )}
                     <table className="w-full text-sm text-slate-700">
                       <thead className="text-xs bg-slate-100">
                         <tr>
                           <th className="px-2 py-2 text-left">Chỉ số</th>
                           <th className="px-2 py-2 text-left">Công thức của app</th>
                           <th className="px-2 py-2 text-right">Doanh nghiệp</th>
-                          <th className="px-2 py-2 text-right">Trung bình ngành</th>
+                          <th className="px-2 py-2 text-right">{peerResult ? 'Trung vị ngành' : 'Trung bình ngành'}</th>
+                          {peerResult && <th className="px-2 py-2 text-right">Q1 – Q3 (n)</th>}
                           <th className="px-2 py-2 text-right">Lệch</th>
                           <th className="px-2 py-2">Góc nhìn chủ nợ</th>
                         </tr>
@@ -840,6 +904,10 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                             <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
                             <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.company, c.unit)}</td>
                             <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.industry, c.unit)}</td>
+                            {peerResult && (() => {
+                              const st = peerResult.stats.find((x) => x.ratioId === c.ratioId);
+                              return <td className="px-2 py-1.5 text-right tabular-nums text-xs text-slate-500">{st && st.q1 !== null ? `${formatRatio(st.q1, c.unit)} – ${formatRatio(st.q3, c.unit)}` : '–'} ({st?.n ?? 0})</td>;
+                            })()}
                             <td className="px-2 py-1.5 text-right tabular-nums">{c.relative === null ? '–' : `${c.relative >= 0 ? '+' : '−'}${Math.abs(c.relative * 100).toFixed(0)}%`}</td>
                             <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
                           </tr>
@@ -848,10 +916,10 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                     </table>
                   </>
                 ) : (
-                  <p className="text-sm text-slate-600">Chưa có bộ số ngành nào. Nhập một bộ ở dưới để so sánh.</p>
+                  <p className="text-sm text-slate-600">Chưa có số ngành. Lưu các DN cùng ngành ở trên, hoặc nhập một bộ số có nguồn ở dưới.</p>
                 )}
-                <details className="border border-slate-100 rounded-lg p-3" open={benchmarks.length === 0}>
-                  <summary className="text-sm font-semibold text-slate-800 cursor-pointer">Thêm bộ số trung bình ngành</summary>
+                <details className="border border-slate-100 rounded-lg p-3">
+                  <summary className="text-sm font-semibold text-slate-800 cursor-pointer">Thêm bộ số trung bình ngành từ nguồn bên ngoài (có link, ngày, kỳ)</summary>
                   <div className="grid sm:grid-cols-2 gap-2 mt-3 text-sm">
                     {([
                       ['industry', 'Ngành (ghi cả mã ICB nếu có)'],

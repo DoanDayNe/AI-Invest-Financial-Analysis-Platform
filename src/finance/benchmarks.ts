@@ -105,11 +105,20 @@ export interface ComparisonRow {
 export const SIMILAR_BAND = 0.1;
 
 export function compareToIndustry(ratios: RatioResult[], b: IndustryBenchmark): ComparisonRow[] {
+  const values: Record<string, number | null> = {};
+  for (const { ratioId } of BENCHMARK_METRICS) {
+    values[ratioId] = parseBenchmarkValue(b.values[ratioId], ratios.find((x) => x.id === ratioId)?.unit ?? 'x');
+  }
+  return compareToValues(ratios, values);
+}
+
+/** Same comparison against industry figures already in the internal unit (e.g. a peer median). */
+export function compareToValues(ratios: RatioResult[], industryValues: Record<string, number | null>): ComparisonRow[] {
   return BENCHMARK_METRICS.map(({ ratioId, direction }) => {
     const r = ratios.find((x) => x.id === ratioId);
     const unit = r?.unit ?? 'x';
     const company = r?.values[0]?.value ?? null;
-    const industry = parseBenchmarkValue(b.values[ratioId], unit);
+    const industry = industryValues[ratioId] ?? null;
     const difference = company === null || industry === null ? null : company - industry;
     const relative = difference === null || industry === 0 ? null : difference / Math.abs(industry as number);
     let position: Position = 'na';
