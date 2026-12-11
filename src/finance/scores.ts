@@ -10,6 +10,7 @@
  *   interest expense = IS 23, net income = IS 60, D&A = CF 02 (indirect method),
  *   CFO = CF 20, interest paid = CF 14, tax paid = CF 15, principal repaid = CF 34.
  */
+import type { CheckResult } from './checks';
 import type { FinancialStatements, PeriodKey } from './types';
 import { PERIOD_INDEX } from './types';
 
@@ -36,7 +37,21 @@ export interface ScoreResult {
   /** Lines that were missing; non-empty means `value` is null. */
   missing: string[];
   note?: string;
+  /**
+   * Composite score shown for reference only: its published cut-offs were estimated on US
+   * samples and no Vietnamese study has validated them against real defaults or restatements,
+   * so the app gives no verdict for it. Studies on Vietnamese listed firms report accuracy close to
+   * chance for the original cut-offs; recalibrating them needs a default dataset we do not have.
+   */
+  indicative?: boolean;
+  /** True when an accounting identity failed: the score is withheld, not computed on bad data. */
+  blocked?: boolean;
 }
+
+/** Zone for composite scores whose cut-offs are not validated in Vietnam. */
+const INDICATIVE_ZONE: ScoreResult['zone'] = { label: 'Chỉ để tham khảo', tone: 'na' };
+const INDICATIVE_NOTE =
+  'Ngưỡng gốc được ước lượng trên mẫu doanh nghiệp Mỹ và chưa có nghiên cứu nào kiểm chứng tại Việt Nam, nên app không đưa ra kết luận từ điểm này.';
 
 type Stmt = 'bs' | 'is' | 'cf';
 
@@ -45,6 +60,12 @@ class Reader {
   constructor(private fs: FinancialStatements) {}
 
   get(stmt: Stmt, code: string, period: PeriodKey = 'current'): number | null {
+    // CF 02 is depreciation only under the indirect method (B03-DN). Under the direct method the
+    // same code is cash paid to suppliers, so reading it as D&A would be silently wrong.
+    if (stmt === 'cf' && code === '02' && this.fs.cashFlowMethod !== 'indirect') {
+      this.missing.add('LCTT 02 khấu hao (chỉ có ở LCTT gián tiếp)');
+      return null;
+    }
     const s = stmt === 'bs' ? this.fs.balanceSheet : stmt === 'is' ? this.fs.incomeStatement : this.fs.cashFlow;
     const v = s?.items[code]?.values[PERIOD_INDEX[period]];
     if (typeof v === 'number') return v;
@@ -94,8 +115,8 @@ function altmanZ2(fs: FinancialStatements): ScoreResult {
     {
       id: 'altman_z2', group: 'Tín dụng', name: "Altman Z''-score (thị trường mới nổi)",
       formula: "Z'' = 6,56·X1 + 3,26·X2 + 6,72·X3 + 1,05·X4",
-      source: 'Altman, Hartzell & Peck (1995); Altman (2000). Vùng: > 2,60 an toàn; 1,10–2,60 vùng xám; < 1,10 nguy cơ kiệt quệ.',
-      value, unit: 'score',
+      source: 'Altman, Hartzell & Peck (1995); Altman (2000). Ngưỡng gốc (mẫu Mỹ): > 2,60 an toàn; < 1,10 nguy cơ kiệt quệ.',
+      value, unit: 'score', indicative: true, note: INDICATIVE_NOTE,
       components: [
         { name: 'X1 Vốn lưu động / Tổng tài sản', formula: '(100 − 310) / 270', value: x1 },
         { name: 'X2 LNST chưa phân phối / Tổng tài sản', formula: '421 / 270', value: x2 },
@@ -104,7 +125,7 @@ function altmanZ2(fs: FinancialStatements): ScoreResult {
       ],
     },
     r,
-    (v) => (v > 2.6 ? { label: 'An toàn', tone: 'good' } : v >= 1.1 ? { label: 'Vùng xám', tone: 'watch' } : { label: 'Nguy cơ kiệt quệ', tone: 'bad' }),
+    () => INDICATIVE_ZONE,
   );
 }
 
@@ -186,8 +207,8 @@ function beneish(fs: FinancialStatements): ScoreResult {
     {
       id: 'beneish_m', group: 'Phát hiện rủi ro kế toán (forensic)', name: 'Beneish M-score (8 biến)',
       formula: 'M = −4,84 + 0,920·DSRI + 0,528·GMI + 0,404·AQI + 0,892·SGI + 0,115·DEPI − 0,172·SGAI + 4,679·TATA − 0,327·LVGI',
-      source: 'Beneish (1999), Financial Analysts Journal. M > −1,78: dấu hiệu có khả năng điều chỉnh lợi nhuận. Đây là sàng lọc thống kê, không phải kết luận gian lận.',
-      value, unit: 'score',
+      source: 'Beneish (1999), Financial Analysts Journal. Ngưỡng gốc (mẫu Mỹ): M > −1,78 là dấu hiệu điều chỉnh lợi nhuận. Đây là sàng lọc thống kê, không phải kết luận gian lận.',
+      value, unit: 'score', indicative: true, note: INDICATIVE_NOTE,
       components: [
         { name: 'DSRI Chỉ số phải thu / doanh thu', formula: '(131/10)ₜ ÷ (131/10)ₜ₋₁', value: dsri },
         { name: 'GMI Chỉ số biên lợi nhuận gộp', formula: 'Biên gộpₜ₋₁ ÷ Biên gộpₜ', value: gmi },
@@ -200,7 +221,7 @@ function beneish(fs: FinancialStatements): ScoreResult {
       ],
     },
     r,
-    (v) => (v > -1.78 ? { label: 'Có dấu hiệu cần soát xét', tone: 'bad' } : { label: 'Không có dấu hiệu', tone: 'good' }),
+    () => INDICATIVE_ZONE,
   );
 }
 
@@ -269,8 +290,13 @@ function softAssetShare(fs: FinancialStatements, id: string, name: string, codes
   );
 }
 
-export function computeScores(fs: FinancialStatements): ScoreResult[] {
-  return [
+/**
+ * Pass the identity-check results: if any check failed, every score is withheld, because a score
+ * built on a misread line looks precise and is wrong (design rule 3).
+ */
+export function computeScores(fs: FinancialStatements, checks: CheckResult[] = []): ScoreResult[] {
+  const failed = checks.filter((c) => c.status === 'fail');
+  const all = [
     altmanZ2(fs),
     dscr(fs),
     beneish(fs),
@@ -279,4 +305,14 @@ export function computeScores(fs: FinancialStatements): ScoreResult[] {
     softAssetShare(fs, 'other_receivables_share', 'Phải thu khác / Tổng tài sản', ['136', '216'], '(136 + 216) / 270'),
     softAssetShare(fs, 'cip_share', 'Xây dựng cơ bản dở dang / Tổng tài sản', ['240'], '240 / 270'),
   ];
+  if (!failed.length) return all;
+  return all.map((sc) => ({
+    ...sc,
+    value: null,
+    components: sc.components.map((c) => ({ ...c, value: null })),
+    missing: [],
+    blocked: true,
+    zone: { label: 'Chưa tính: số liệu chưa khớp', tone: 'na' },
+    note: `${failed.length} đẳng thức kế toán không khớp (ví dụ ${failed[0].id}). Sửa các dòng tô đỏ để tính điểm.`,
+  }));
 }

@@ -42,6 +42,11 @@ Real fixture: `src/finance/__tests__/fixtures/gas-2025-consolidated.json` (PV GA
 - [ ] Forensic module: Beneish M-score (current vs prior year columns), Sloan accruals ratio, CFO/net income, receivables growth vs revenue growth, "Phai thu khac" and construction-in-progress share of total assets
 - [ ] Notes review (LLM) stays qualitative and is clearly labelled as AI commentary
 
+### P1b - Vietnam fit (owner decision 2026-12-11)
+- [x] Altman Z'' and Beneish M shown for reference only (no verdict); every score withheld when an identity check fails; CF 02 read as D&A only under the indirect method
+- [ ] Footnote red flags (related parties, other receivables/advances, audit opinion, pre/post-audit profit gap, pledged assets, guarantees): LLM extracts facts with page numbers, TypeScript computes flags
+- [ ] Basic ratios vs industry median
+
 ### P2 - Evidence
 - [ ] Ground-truth set of 15-20 manually verified reports; measure field-level extraction accuracy
 - [ ] (Later) Backtest flags against large pre/post-audit profit differences and qualified audit opinions on HOSE-listed firms

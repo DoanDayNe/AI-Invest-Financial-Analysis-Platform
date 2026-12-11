@@ -53,7 +53,7 @@ export default function FinancialAnalysis() {
   const checkSummary = useMemo(() => summarizeChecks(checks), [checks]);
   const failedChecks = useMemo(() => checks.filter((c) => c.status === 'fail'), [checks]);
   const ratios = useMemo(() => computeRatios(statements), [statements]);
-  const scores = useMemo(() => computeScores(statements), [statements]);
+  const scores = useMemo(() => computeScores(statements, checks), [statements, checks]);
   const insights = useMemo(() => buildInsights(statements, ratios, scores, checks), [statements, ratios, scores, checks]);
   const chartData = useMemo(() => buildChartData(statements), [statements]);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
@@ -262,7 +262,7 @@ YÊU CẦU ĐẦU RA:
         .map((r) => `- ${r.name} (${r.formula}): ${r.values.map((v) => `${v.periodLabel}: ${formatRatio(v.value, r.unit)}`).join('; ')}`)
         .join('\n');
       const scoreLines = scores
-        .map((sc) => `- ${sc.name}: ${sc.value === null ? 'N/A (thiếu ' + sc.missing.join(', ') + ')' : formatScore(sc) + ' → ' + sc.zone.label} [${sc.source}]`)
+        .map((sc) => `- ${sc.name}: ${sc.blocked ? 'CHƯA TÍNH (đẳng thức kế toán không khớp)' : sc.value === null ? 'N/A (thiếu ' + sc.missing.join(', ') + ')' : sc.indicative ? formatScore(sc) + ' → CHỈ THAM KHẢO, ngưỡng chưa kiểm chứng tại Việt Nam, KHÔNG dùng để kết luận' : formatScore(sc) + ' → ' + sc.zone.label} [${sc.source}]`)
         .join('\n');
       const checkLines = failedChecks.length
         ? failedChecks.map((c) => `- ${c.id} (${c.period === 'current' ? 'kỳ này' : 'kỳ trước'}): ${c.formula}; chênh lệch ${c.difference?.toLocaleString('vi-VN')}`).join('\n')
@@ -676,6 +676,9 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 <p className="text-xs text-slate-500">
                   Tính bằng code từ Mã số VAS, dùng cả hai cột của báo cáo nên chỉ có cho kỳ này. Mỗi điểm ghi rõ công thức và nguồn của ngưỡng; thiếu dòng nào thì báo N/A, không ước lượng.
                 </p>
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg p-3">
+                  Đây là chỉ báo phân tích để tham khảo, không phải xếp hạng tín nhiệm (Nghị định 88/2014/NĐ-CP). Altman Z'' và Beneish M chưa được kiểm chứng tại Việt Nam nên không kèm kết luận. Không áp dụng cho ngân hàng, công ty chứng khoán và bảo hiểm.
+                </p>
                 {scores.map((sc) => (
                   <div key={sc.id} className="border border-slate-100 rounded-lg p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -703,7 +706,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                       </table>
                     )}
                     {sc.missing.length > 0 && <p className="text-xs text-red-600 mt-2">Thiếu: {sc.missing.join(', ')}</p>}
-                    {sc.note && sc.value !== null && <p className="text-xs text-amber-700 mt-2">{sc.note}</p>}
+                    {sc.note && (sc.value !== null || sc.blocked) && <p className="text-xs text-amber-700 mt-2">{sc.note}</p>}
                     <p className="text-[11px] text-slate-400 mt-2">Nguồn: {sc.source}</p>
                   </div>
                 ))}

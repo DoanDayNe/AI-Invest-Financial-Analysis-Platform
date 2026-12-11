@@ -87,11 +87,19 @@ export function buildInsights(fs: FinancialStatements, ratios: RatioResult[], sc
     });
   }
 
-  // 5. Scores, each with its own published cut-off
+  // 5. Scores. Composite scores without validated Vietnamese cut-offs are quoted, never judged.
+  if (scores.some((x) => x.blocked)) {
+    out.push({ tone: 'na', topic: 'Điểm tín dụng & forensic', text: 'Chưa tính vì có đẳng thức kế toán không khớp.' });
+    return out;
+  }
   for (const sc of scores) {
     if (sc.value === null) continue;
     const v = sc.unit === '%' ? pct(sc.value) : sc.unit === 'x' ? `${num(sc.value)}x` : num(sc.value);
-    out.push({ tone: sc.zone.tone, topic: sc.name, text: `${v}: ${sc.zone.label.toLowerCase()}.` });
+    out.push(
+      sc.indicative
+        ? { tone: 'na', topic: sc.name, text: `${v} (chỉ để tham khảo: ngưỡng gốc chưa được kiểm chứng tại Việt Nam).` }
+        : { tone: sc.zone.tone, topic: sc.name, text: `${v}: ${sc.zone.label.toLowerCase()}.` },
+    );
   }
   const missingScores = scores.filter((x) => x.value === null).map((x) => x.name);
   if (missingScores.length) {

@@ -101,14 +101,15 @@ describe('PV GAS FY2025 audited consolidated statements', () => {
   describe('credit and forensic scores', () => {
     const score = (id: string) => computeScores(fs).find((x) => x.id === id)!;
 
-    it("Altman Z'' matches a hand calculation and lands in the safe zone", () => {
+    it("Altman Z'' matches a hand calculation and is shown for reference only, with no verdict", () => {
       const ta = v('BS', '270');
       const x1 = (v('BS', '100') - v('BS', '310')) / ta;
       const x2 = v('BS', '421') / ta;
       const x3 = (v('IS', '50') + v('IS', '23')) / ta;
       const x4 = v('BS', '400') / v('BS', '300');
       expect(score('altman_z2').value).toBeCloseTo(6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4, 10); // 7.68
-      expect(score('altman_z2').zone.tone).toBe('good');
+      expect(score('altman_z2').indicative).toBe(true);
+      expect(score('altman_z2').zone.tone).toBe('na');
     });
 
     it('DSCR uses cash interest, tax and principal from the cash flow statement', () => {
@@ -117,7 +118,7 @@ describe('PV GAS FY2025 audited consolidated statements', () => {
       expect(score('dscr').value).toBeCloseTo(expected, 10); // 9.46x
     });
 
-    it('Beneish M-score is computed from both columns and stays below -1.78', () => {
+    it('Beneish M-score is computed from both columns and carries no verdict', () => {
       const m = score('beneish_m');
       expect(m.missing).toEqual([]);
       expect(m.value).toBeCloseTo(-2.088, 3);
@@ -125,7 +126,8 @@ describe('PV GAS FY2025 audited consolidated statements', () => {
       const comp = (n: string) => m.components.find((c) => c.name.startsWith(n))!.value!;
       expect(comp('SGI')).toBeCloseTo(v('IS', '10') / v('IS', '10', 1), 12);
       expect(comp('GMI')).toBeCloseTo(v('IS', '20', 1) / v('IS', '10', 1) / (v('IS', '20') / v('IS', '10')), 12);
-      expect(m.zone.tone).toBe('good');
+      expect(m.indicative).toBe(true);
+      expect(m.zone.tone).toBe('na');
     });
 
     it('accruals ratio = (net income - CFO) / average total assets', () => {
@@ -139,6 +141,24 @@ describe('PV GAS FY2025 audited consolidated statements', () => {
       const z = computeScores(mapStatements(partial)).find((x) => x.id === 'altman_z2')!;
       expect(z.value).toBeNull();
       expect(z.missing).toEqual(['CĐKT 421']);
+    });
+
+    it('withholds every score when an accounting identity fails', () => {
+      const bad = structuredClone(data);
+      bad.dynamicSheets[0].rows.find((r) => r.code === '336')!.cells[1] = fmt(17_230_392_623);
+      const bfs = mapStatements(bad);
+      const out = computeScores(bfs, runChecks(bfs));
+      expect(out.every((x) => x.blocked && x.value === null)).toBe(true);
+      expect(out.every((x) => x.components.every((c) => c.value === null))).toBe(true);
+      // and the clean report is not blocked
+      expect(computeScores(fs, results).some((x) => x.blocked)).toBe(false);
+    });
+
+    it('does not read CF 02 as depreciation when the cash flow uses the direct method', () => {
+      const direct = { ...fs, cashFlowMethod: 'direct' as const };
+      const d = computeScores(direct).find((x) => x.id === 'dscr')!;
+      expect(d.value).toBeNull();
+      expect(d.missing[0]).toContain('LCTT 02');
     });
   });
 
