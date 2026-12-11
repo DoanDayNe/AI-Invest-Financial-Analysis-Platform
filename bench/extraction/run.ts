@@ -29,6 +29,7 @@ import { score } from './score';
 const { values: args } = parseArgs({
   options: {
     runs: { type: 'string', default: '1' },
+    'first-run': { type: 'string', default: '0' },
     label: { type: 'string', default: 'run' },
     reports: { type: 'string' },
     model: { type: 'string' },
@@ -54,7 +55,23 @@ mkdirSync(rawDir, { recursive: true });
 
 const fails = (d: ExtractedData) => runChecks(mapStatements(d)).filter((c) => c.status === 'fail').length;
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// The gateway already falls back from the primary to the fallback model. On a free key both can
+// be rate-limited (429) or overloaded (503) at once; the harness then waits and retries, so a
+// busy minute does not count as an extraction failure. Retries are recorded in `attempts`.
 async function extract(task: 'extract' | 'extract_second_opinion', pdf: string, prompt: string) {
+  const tries: unknown[] = [];
+  for (let i = 0; i < 5; i++) {
+    const r = await extractOnce(task, pdf, prompt);
+    tries.push(r.attempts);
+    if (r.ok || !(r.attempts ?? []).some((a: { status: number }) => a.status === 429 || a.status === 503)) return { ...r, attempts: tries };
+    await sleep(60_000 * (i + 1));
+  }
+  return { ok: false as const, seconds: 0, error: 'still rate-limited after 5 tries', attempts: tries };
+}
+
+async function extractOnce(task: 'extract' | 'extract_second_opinion', pdf: string, prompt: string) {
   const t0 = Date.now();
   const r = await generate({ task, parts: [{ inlineData: { data: pdf, mimeType: 'application/pdf' } }, { text: prompt }], responseSchema: schema });
   const seconds = (Date.now() - t0) / 1000;
@@ -73,7 +90,7 @@ for (const f of files) {
     console.log(`--- ${truth.ticker}: ${pdf.length} base64 chars, prompt ${prompt.length} chars\n${prompt.slice(0, 600)}`);
     continue;
   }
-  for (let run = 0; run < Number(args.runs); run++) {
+  for (let run = Number(args['first-run']); run < Number(args['first-run']) + Number(args.runs); run++) {
     const rec: Record<string, unknown> = { label: args.label, ticker: truth.ticker, run, at: new Date().toISOString(), prompt: args['prompt-module'] ?? 'v0-main', model_env: process.env.GEMINI_MODEL ?? 'default' };
     const first = await extract('extract', pdf, prompt);
     rec.first = { ok: first.ok, seconds: first.seconds, model: first.ok ? first.model : null, attempts: first.attempts, error: first.ok ? undefined : first.error };

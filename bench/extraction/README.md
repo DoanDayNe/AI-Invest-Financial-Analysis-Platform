@@ -44,5 +44,22 @@ npx tsx bench/extraction/summarize.ts                   # Markdown table of ever
 ```
 The harness calls `server/gemini.ts` directly, so it uses the same task settings, model order and fallback as the deployed app. `--self-check` repeats the app's re-read on a failed identity. `--model` overrides `GEMINI_MODEL`. `--dry-run` prints the prompt for each report without calling the API. The baseline prompt is frozen in `prompts/v0-main.ts` (main@9bac831).
 
-## Results
-Not run yet: this environment has no Gemini key. Numbers will be added here from `results/*.jsonl` only after a measured run.
+## Results (partial, 2026-12-11)
+Baseline prompt (`v0-main`), app model order (gemini-3.6-flash, thinking low, then gemini-4-hydrogen), app self-check on. 12 of the planned 18 runs finished before the free key hit its daily limit of 20 requests per model; HPG has 1 of 3 runs and VNM none yet. Raw scores: `results/v0-main.jsonl`.
+
+| Report | Runs | Cells scored | Correct after self-check | First reading correct | Runs where every check passed |
+|---|---|---|---|---|---|
+| DGC | 3 | 684 | 684 (100%) | 684 (100%) | 3/3 |
+| FPT | 3 | 834 | 834 (100%) | 834 (100%) | 3/3 |
+| GAS | 3 | 744 | 744 (100%) | 743 (99.87%) | 3/3 |
+| HPG | 1 | 258 | 258 (100%) | 258 (100%) | 1/1 |
+| MWG | 2 | 460 | 458 (99.57%) | 419 (91.09%) | 0/2 |
+| **Total** | **12** | **2,980** | **2,978 (99.93%)** | **2,938 (98.59%)** | 10/12 |
+
+What happened in the runs that were not perfect:
+- **GAS run 0:** the first reading had one wrong cell, an identity check failed, the app's re-read returned a clean copy. This is the self-check doing its job.
+- **MWG run 0:** gemini-3.6-flash was rate-limited, so the fallback model read first and returned BS lines without their prior-year amount (40 cells missing). The re-read recovered all but two cells: BS 417 has a dash this year and 2,458,384,629 last year, and the model shifted the prior-year amount into the current column. BS-410 flagged it.
+- **MWG, both runs:** 12 identity checks fail even on the perfect run 1. These are false alarms from MWG's sign convention (expenses in parentheses) and CF 28, not reading errors.
+- **No silent errors:** in 12 runs, no wrong cell got past every identity check.
+
+Caveats: 12 runs on 5 reports is a small sample; latency on the free key was 31 to 245 s per report. Do not quote a general accuracy figure until all 18 runs (and the context-aware prompt) are in.
