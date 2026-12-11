@@ -11,6 +11,7 @@ import type { ExtractedData } from '../finance/types';
 import { BENCHMARK_METRICS, POSITION_LABEL, SIMILAR_BAND, compareToIndustry, compareToValues, emptyBenchmark, validateBenchmark, type IndustryBenchmark } from '../finance/benchmarks';
 import committedBenchmarks from '../finance/benchmarks/industry.json';
 import committedPeers from '../finance/benchmarks/peers.json';
+import { NSO, compareToNso } from '../finance/nso';
 import { MIN_PEERS, buildSnapshot, industries, peerStats, type PeerSnapshot } from '../finance/peers';
 
 const BENCHMARK_STORAGE_KEY = 'ai-invest.industry-benchmarks.v1';
@@ -70,6 +71,7 @@ export default function FinancialAnalysis() {
     localStorage.setItem(PEER_STORAGE_KEY, JSON.stringify(localPeers));
   }, [localPeers]);
   const allPeers = useMemo(() => [...(committedPeers as PeerSnapshot[]), ...localPeers], [localPeers]);
+  const [nsoSector, setNsoSector] = useState('CẢ NƯỚC');
   const [peerForm, setPeerForm] = useState({ ticker: '', industry: '', reportNote: '' });
   useEffect(() => {
     localStorage.setItem(BENCHMARK_STORAGE_KEY, JSON.stringify(localBenchmarks));
@@ -93,6 +95,8 @@ export default function FinancialAnalysis() {
     () => (footnoteFacts ? computeRedFlags(statements, { facts: footnoteFacts, preAuditNpat, checks }) : []),
     [statements, footnoteFacts, preAuditNpat, checks],
   );
+  const nsoComparison = useMemo(() => compareToNso(statements, nsoSector), [statements, nsoSector]);
+  const fmtNso = (v: number | null, unit: '%' | 'x') => (v === null ? 'N/A' : unit === '%' ? `${(v * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : `${v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} lần`);
   const peerIndustries = useMemo(() => industries(allPeers), [allPeers]);
   const activeKey = benchmarkKey || (peerIndustries[0] ? `peer:${peerIndustries[0]}` : benchmarks.length ? 'src:0' : '');
   const selectedBenchmark = activeKey.startsWith('src:') ? benchmarks[Number(activeKey.slice(4))] ?? null : null;
@@ -372,6 +376,9 @@ ${scoreLines}
 [KẾT QUẢ KIỂM TRA ĐẲNG THỨC KẾ TOÁN: ${checkSummary.pass}/${checkSummary.run} khớp]:
 ${checkLines}
 
+[MỐC CHÍNH THỨC - ${NSO.source.publisher}, ${NSO.source.title}, số liệu năm ${NSO.source.dataYear}, nhóm "${nsoSector}". Chỉ số của DN tính theo đúng định nghĩa của nguồn (lợi nhuận TRƯỚC thuế). Tổng thể là toàn bộ DN cả nước, phần lớn là DN nhỏ không niêm yết]:
+${nsoComparison.map((c) => `- ${c.name}: DN ${fmtNso(c.company, c.unit)} vs ${fmtNso(c.sector, c.unit)} → ${POSITION_LABEL[c.position]} (biểu ${c.table}, tr. ${c.page})`).join('\n')}
+
 [SO SÁNH VỚI TRUNG BÌNH NGÀNH - SỐ NGÀNH DO NGƯỜI DÙNG NHẬP TỪ NGUỒN CÔNG KHAI, CHÊNH LỆCH TÍNH BẰNG CODE]:
 ${benchmarkLabel ? `${benchmarkLabel}\n` + comparison.filter((c) => c.industry !== null).map((c) => `- ${c.name}: DN ${formatRatio(c.company, c.unit)} vs ngành ${formatRatio(c.industry, c.unit)} → ${POSITION_LABEL[c.position]}`).join('\n') : '- Chưa có số liệu ngành.'}
 
@@ -525,6 +532,15 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
       row.getCell(3).numFmt = sc.unit === '%' ? '0.0%' : '0.00';
     });
     scoreSheet.columns.forEach((col, i) => { col.width = [24, 40, 16, 28, 60, 60, 24][i] ?? 18; });
+
+    // Official benchmark (Cục Thống kê)
+    {
+      const nsoSheet = workbook.addWorksheet('Mốc Cục Thống kê');
+      nsoSheet.addRow([`${NSO.source.publisher} | ${NSO.source.title} | số liệu năm ${NSO.source.dataYear} | nhóm: ${nsoSector} | ${NSO.source.url} | lấy ngày ${NSO.source.retrievedAt}`]);
+      nsoSheet.addRow(['Chỉ số', 'Công thức (theo định nghĩa của nguồn)', 'Doanh nghiệp', `Nhóm ${NSO.source.dataYear}`, 'Nhóm bình quân 2021-2024', 'Đánh giá', 'Biểu / trang']).font = { bold: true };
+      nsoComparison.forEach((c) => nsoSheet.addRow([c.name, c.formula, fmtNso(c.company, c.unit), fmtNso(c.sector, c.unit), fmtNso(c.sectorAvg, c.unit), POSITION_LABEL[c.position], `Biểu ${c.table}, tr. ${c.page}`]));
+      nsoSheet.columns.forEach((col, i) => { col.width = [24, 40, 16, 16, 22, 18, 16][i] ?? 18; });
+    }
 
     // Industry comparison
     if (benchmarkLabel) {
@@ -848,6 +864,45 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 <p className="text-xs text-slate-500">
                   Hai loại số ngành: trung vị app tự tính từ BCTC các DN cùng ngành bạn đã lưu (cùng công thức, truy được từng DN), hoặc bộ số chép từ nguồn bên ngoài kèm đường dẫn, ngày lấy và kỳ. App không tự ước lượng số ngành. Nguồn bên ngoài có thể định nghĩa khác (ví dụ ROE theo VCSH cuối kỳ), nên hãy so cột công thức trước khi kết luận. "Tương đương" nghĩa là lệch trong ±{SIMILAR_BAND * 100}%, là mốc đọc nhanh do app đặt.
                 </p>
+                <div className="border border-emerald-100 bg-emerald-50/40 rounded-lg p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-800">Mốc chính thức: {NSO.source.publisher}</p>
+                    <select value={nsoSector} onChange={(e) => setNsoSector(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm max-w-xs">
+                      {NSO.rows.map((r) => (
+                        <option key={r.name} value={r.name}>{r.group === 'industry' ? '' : r.group === 'size' ? 'Quy mô: ' : r.group === 'ownership' ? 'Loại hình: ' : ''}{r.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Nguồn: <a href={NSO.source.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{NSO.source.title}</a> (xuất bản {NSO.source.published}, số liệu năm {NSO.source.dataYear}, lấy ngày {NSO.source.retrievedAt}). Chỉ số của DN ở bảng này tính theo đúng định nghĩa của nguồn: lợi nhuận <b>trước thuế</b>, số dư bình quân. Tổng thể là toàn bộ DN đang hoạt động (phần lớn là DN nhỏ, không niêm yết), ngành chia rộng (điện và khí đốt chung một nhóm), nên đây là mốc nền, không phải nhóm so sánh trực tiếp.
+                  </p>
+                  <table className="w-full text-sm text-slate-700">
+                    <thead className="text-xs bg-slate-100">
+                      <tr>
+                        <th className="px-2 py-2 text-left">Chỉ số</th>
+                        <th className="px-2 py-2 text-left">Công thức</th>
+                        <th className="px-2 py-2 text-right">Doanh nghiệp</th>
+                        <th className="px-2 py-2 text-right">Nhóm {NSO.source.dataYear}</th>
+                        <th className="px-2 py-2 text-right">BQ 2021–2024</th>
+                        <th className="px-2 py-2">Góc nhìn chủ nợ</th>
+                        <th className="px-2 py-2 text-left">Nguồn</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {nsoComparison.map((c) => (
+                        <tr key={c.id} className="border-b border-slate-100">
+                          <td className="px-2 py-1.5">{c.name}</td>
+                          <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.company, c.unit)}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.sector, c.unit)}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{fmtNso(c.sectorAvg, c.unit)}</td>
+                          <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
+                          <td className="px-2 py-1.5 text-xs text-slate-500">Biểu {c.table}, tr. {c.page}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <div className="border border-indigo-100 bg-indigo-50/40 rounded-lg p-3 space-y-2">
                   <p className="text-sm font-semibold text-slate-800">Lưu doanh nghiệp này vào bộ so sánh ngành</p>
                   <p className="text-xs text-slate-500">Trung vị ngành được app tự tính từ các DN đã lưu cùng tên ngành (tối thiểu {MIN_PEERS} DN), bằng đúng công thức của app. Chỉ lưu được khi mọi đẳng thức kế toán khớp. Nên dùng BCTC năm đã kiểm toán.</p>
