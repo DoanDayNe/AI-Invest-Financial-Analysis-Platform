@@ -37,6 +37,7 @@ A web app that reads Vietnamese company financial statements (VAS format, PDF) a
 Real fixture: `src/finance/__tests__/fixtures/gas-2025-consolidated.json` (PV GAS FY2025 audited consolidated, hand-keyed, all identities pass). The synthetic fixture stays for exact-value ratio tests.
 
 ### P1 - Financial depth
+- [x] Scores in `src/finance/scores.ts`: Altman Z'' (EM), cash DSCR, Beneish M (8-var), Sloan accruals, receivables vs sales growth, other receivables and CIP shares; rule-based findings in `src/finance/insights.ts` (no LLM)
 - [ ] Credit module: Net debt/EBITDA, interest coverage, DSCR, cash conversion cycle (DSO/DIO/DPO), Altman Z''-score (EM). Output structured like a credit proposal: business, financials, repayment capacity, collateral (from notes), risks
 - [ ] Forensic module: Beneish M-score (current vs prior year columns), Sloan accruals ratio, CFO/net income, receivables growth vs revenue growth, "Phai thu khac" and construction-in-progress share of total assets
 - [ ] Notes review (LLM) stays qualitative and is clearly labelled as AI commentary
