@@ -29,12 +29,18 @@ const POSITION_CLASS = { better: 'bg-emerald-50 text-emerald-700', worse: 'bg-re
 import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import ExcelJS from 'exceljs';
+import Stepper, { type Step } from './ui/Stepper';
 import { saveAs } from 'file-saver';
 
 type AppState = 'upload' | 'verification' | 'result';
 
 // Tab keys: `sheet-<index>`, 'ratios', 'scores', 'industry', 'flags', 'checks', 'notes'
 type TabKey = string;
+type ResultTab = 'overview' | 'ratios' | 'scores' | 'industry' | 'notes';
+
+const TAB_ON = 'bg-indigo-50/50 text-indigo-700 border-indigo-600';
+const TAB_OFF = 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900';
+const tabClass = (on: boolean) => `px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${on ? TAB_ON : TAB_OFF}`;
 
 const TONE_CLASS: Record<ScoreTone, string> = {
   good: 'bg-emerald-50 text-emerald-700',
@@ -92,6 +98,8 @@ export default function FinancialAnalysis() {
   const [profile, setProfile] = useState<BusinessProfile | null>(null);
   const [statementForm, setStatementForm] = useState<string>('corporate');
   const [activeTab, setActiveTab] = useState<TabKey>('sheet-0');
+  // Step 3 (results computed in code) has its own tabs, separate from the step 2 sheet tabs.
+  const [resultTab, setResultTab] = useState<ResultTab>('overview');
 
   // Deterministic engine: recomputed on every edit, so checks update live.
   const statements = useMemo(() => mapStatements(extractedData), [extractedData]);
@@ -526,6 +534,20 @@ export default function FinancialAnalysis() {
     saveAs(new Blob([buffer]), fileName);
   };
 
+  const stepIndex = appState === 'upload' ? 0 : appState === 'verification' ? 1 : result ? 3 : 2;
+  const steps: Step[] = [
+    { label: 'Tải BCTC', status: stepIndex > 0 ? 'done' : 'current' },
+    { label: 'Kiểm chứng số liệu', status: stepIndex > 1 ? 'done' : stepIndex === 1 ? 'current' : 'todo' },
+    { label: 'Kết quả (code)', status: stepIndex > 2 ? 'done' : stepIndex === 2 ? 'current' : 'todo' },
+    { label: 'Nhận định AI', status: stepIndex === 3 ? 'current' : 'todo', hint: 'tùy chọn' },
+  ];
+  // Going back keeps the extracted data; only "Chọn file khác" clears it.
+  const goToStep = (i: number) => {
+    if (i === 0) return; // re-uploading is done with the "Chọn file khác" button, which clears the data
+    if (i === 1) setAppState('verification');
+    if (i === 2) setAppState('result');
+  };
+
   return (
     <div className="max-w-5xl mx-auto">
       {/* Header */}
@@ -535,6 +557,8 @@ export default function FinancialAnalysis() {
           AI chỉ đọc số liệu và viết nhận định. Mọi chỉ số tài chính và bước kiểm tra đẳng thức kế toán đều được tính bằng code theo Mã số VAS, nên bạn có thể kiểm chứng từng con số.
         </p>
       </div>
+
+      <Stepper steps={steps} onSelect={goToStep} />
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100 flex items-start gap-3">
@@ -715,30 +739,6 @@ export default function FinancialAnalysis() {
                   {sheet.sheetName}
                 </button>
               ))}
-              <button
-                onClick={() => setActiveTab('ratios')}
-                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                  activeTab === 'ratios' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <Calculator className="w-4 h-4" /> Chỉ số tài chính
-              </button>
-              <button
-                onClick={() => setActiveTab('scores')}
-                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                  activeTab === 'scores' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <ShieldAlert className="w-4 h-4" /> Tín dụng &amp; Forensic
-              </button>
-              <button
-                onClick={() => setActiveTab('industry')}
-                className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                  activeTab === 'industry' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                <Scale className="w-4 h-4" /> So sánh ngành
-              </button>
               {footnoteFacts && (
                 <button
                   onClick={() => setActiveTab('flags')}
@@ -746,7 +746,7 @@ export default function FinancialAnalysis() {
                     activeTab === 'flags' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  <Flag className="w-4 h-4" /> Cờ đỏ thuyết minh
+                  <Flag className="w-4 h-4" /> Dữ kiện thuyết minh (AI)
                 </button>
               )}
               <button
@@ -757,256 +757,9 @@ export default function FinancialAnalysis() {
               >
                 <ShieldCheck className="w-4 h-4" /> Kiểm tra kế toán
               </button>
-              {notesSummary && (
-                <button
-                  onClick={() => setActiveTab('notes')}
-                  className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                    activeTab === 'notes'
-                      ? 'bg-amber-50/50 text-amber-700 border-amber-500' 
-                      : 'text-amber-600 border-transparent hover:bg-amber-50 hover:text-amber-800'
-                  }`}
-                >
-                  <AlertCircle className="w-4 h-4" /> Thuyết minh (AI)
-                </button>
-              )}
             </div>
 
             {/* Active Tab Content */}
-            {activeTab === 'notes' && notesSummary && (
-              <div className="bg-white rounded-xl border border-amber-200 p-8 shadow-sm overflow-y-auto max-h-[600px] animate-in fade-in prose prose-slate max-w-none prose-h2:text-amber-800 prose-h3:text-amber-700 prose-strong:text-slate-800">
-                <p className="text-xs text-amber-700 not-prose mb-4">Nhận định định tính do AI đọc thuyết minh, chưa được kiểm chứng bằng code.</p>
-                <Markdown>{notesSummary}</Markdown>
-              </div>
-            )}
-
-            {activeTab === 'ratios' && (
-              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in">
-                <p className="text-xs text-slate-500 mb-3">
-                  Tính bằng code từ các dòng theo Mã số VAS, đơn vị báo cáo: {statements.unitLabel}. Chỉ số dùng số dư bình quân chỉ có cho kỳ này; số ngày giả định kỳ 12 tháng (365 ngày).
-                </p>
-                <table className="w-full text-sm text-left text-slate-700 min-w-max">
-                  <thead className="text-xs text-slate-700 bg-slate-100 border-y border-slate-200">
-                    <tr>
-                      <th className="px-4 py-3">Chỉ số</th>
-                      <th className="px-4 py-3">Công thức</th>
-                      {ratios[0]?.values.map((v, i) => <th key={i} className="px-4 py-3 text-right">{v.periodLabel}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ratios.map((r, i) => (
-                      <tr key={r.id} className="border-b border-slate-100 last:border-0">
-                        <td className="px-4 py-2.5">
-                          {(i === 0 || ratios[i - 1].group !== r.group) && <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-0.5">{r.group}</span>}
-                          <span className="font-medium text-slate-900">{r.name}</span>
-                        </td>
-                        <td className="px-4 py-2.5 text-xs text-slate-500">{r.formula}</td>
-                        {r.values.map((v, j) => (
-                          <td key={j} className="px-4 py-2.5 text-right tabular-nums" title={v.note}>
-                            {v.value === null ? <span className="text-slate-400">N/A</span> : formatRatio(v.value, r.unit)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {activeTab === 'scores' && (
-              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
-                <p className="text-xs text-slate-500">
-                  Tính bằng code từ Mã số VAS, dùng cả hai cột của báo cáo nên chỉ có cho kỳ này. Mỗi điểm ghi rõ công thức và nguồn của ngưỡng; thiếu dòng nào thì báo N/A, không ước lượng.
-                </p>
-                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg p-3">
-                  Đây là chỉ báo phân tích để tham khảo, không phải xếp hạng tín nhiệm (Nghị định 88/2014/NĐ-CP). Altman Z'' và Beneish M chưa được kiểm chứng tại Việt Nam nên không kèm kết luận. Không áp dụng cho ngân hàng, công ty chứng khoán và bảo hiểm.
-                </p>
-                {scores.map((sc) => (
-                  <div key={sc.id} className="border border-slate-100 rounded-lg p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div>
-                        <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide">{sc.group}</span>
-                        <span className="font-semibold text-slate-900">{sc.name}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-lg font-bold tabular-nums text-slate-900">{sc.value === null ? 'N/A' : formatScore(sc)}</span>
-                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${TONE_CLASS[sc.zone.tone]}`}>{sc.zone.label}</span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1 font-mono">{sc.formula}</p>
-                    {sc.components.length > 0 && (
-                      <table className="w-full text-xs mt-2 text-slate-600">
-                        <tbody>
-                          {sc.components.map((c) => (
-                            <tr key={c.name} className="border-t border-slate-50">
-                              <td className="py-1 pr-2">{c.name}</td>
-                              <td className="py-1 pr-2 text-slate-400">{c.formula}</td>
-                              <td className="py-1 text-right tabular-nums">{c.value === null ? 'N/A' : Math.abs(c.value) >= 1e6 ? (c.value * statements.unitMultiplier / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tỷ' : c.value.toLocaleString('vi-VN', { maximumFractionDigits: 4 })}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                    {sc.missing.length > 0 && <p className="text-xs text-red-600 mt-2">Thiếu: {sc.missing.join(', ')}</p>}
-                    {sc.note && (sc.value !== null || sc.blocked) && <p className="text-xs text-amber-700 mt-2">{sc.note}</p>}
-                    <p className="text-[11px] text-slate-400 mt-2">Nguồn: {sc.source}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {activeTab === 'industry' && (
-              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
-                <p className="text-xs text-slate-500">
-                  Hai loại số ngành: trung vị app tự tính từ BCTC các DN cùng ngành bạn đã lưu (cùng công thức, truy được từng DN), hoặc bộ số chép từ nguồn bên ngoài kèm đường dẫn, ngày lấy và kỳ. App không tự ước lượng số ngành. Nguồn bên ngoài có thể định nghĩa khác (ví dụ ROE theo VCSH cuối kỳ), nên hãy so cột công thức trước khi kết luận. "Tương đương" nghĩa là lệch trong ±{SIMILAR_BAND * 100}%, là mốc đọc nhanh do app đặt.
-                </p>
-                <div className="border border-emerald-100 bg-emerald-50/40 rounded-lg p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-800">Mốc chính thức: {NSO.source.publisher}</p>
-                    <select value={nsoSector} onChange={(e) => setNsoSector(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm max-w-xs">
-                      {NSO.rows.map((r) => (
-                        <option key={r.name} value={r.name}>{r.group === 'industry' ? '' : r.group === 'size' ? 'Quy mô: ' : r.group === 'ownership' ? 'Loại hình: ' : ''}{r.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    Nguồn: <a href={NSO.source.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{NSO.source.title}</a> (xuất bản {NSO.source.published}, số liệu năm {NSO.source.dataYear}, lấy ngày {NSO.source.retrievedAt}). Chỉ số của DN ở bảng này tính theo đúng định nghĩa của nguồn: lợi nhuận <b>trước thuế</b>, số dư bình quân. Tổng thể là toàn bộ DN đang hoạt động (phần lớn là DN nhỏ, không niêm yết), ngành chia rộng (điện và khí đốt chung một nhóm), nên đây là mốc nền, không phải nhóm so sánh trực tiếp.
-                  </p>
-                  <table className="w-full text-sm text-slate-700">
-                    <thead className="text-xs bg-slate-100">
-                      <tr>
-                        <th className="px-2 py-2 text-left">Chỉ số</th>
-                        <th className="px-2 py-2 text-left">Công thức</th>
-                        <th className="px-2 py-2 text-right">Doanh nghiệp</th>
-                        <th className="px-2 py-2 text-right">Nhóm {NSO.source.dataYear}</th>
-                        <th className="px-2 py-2 text-right">BQ 2021–2024</th>
-                        <th className="px-2 py-2">Góc nhìn chủ nợ</th>
-                        <th className="px-2 py-2 text-left">Nguồn</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {nsoComparison.map((c) => (
-                        <tr key={c.id} className="border-b border-slate-100">
-                          <td className="px-2 py-1.5">{c.name}</td>
-                          <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.company, c.unit)}</td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.sector, c.unit)}</td>
-                          <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{fmtNso(c.sectorAvg, c.unit)}</td>
-                          <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
-                          <td className="px-2 py-1.5 text-xs text-slate-500">Biểu {c.table}, tr. {c.page}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="border border-indigo-100 bg-indigo-50/40 rounded-lg p-3 space-y-2">
-                  <p className="text-sm font-semibold text-slate-800">Lưu doanh nghiệp này vào bộ so sánh ngành</p>
-                  <p className="text-xs text-slate-500">Trung vị ngành được app tự tính từ các DN đã lưu cùng tên ngành (tối thiểu {MIN_PEERS} DN), bằng đúng công thức của app. Chỉ lưu được khi mọi đẳng thức kế toán khớp. Nên dùng BCTC năm đã kiểm toán.</p>
-                  <div className="flex flex-wrap gap-2 text-sm">
-                    <input placeholder="Mã CK, ví dụ GAS" value={peerForm.ticker} onChange={(e) => setPeerForm({ ...peerForm, ticker: e.target.value })} className="w-32 border border-slate-300 rounded-md px-2 py-1" />
-                    <input placeholder="Ngành (ICB), ví dụ Phân phối khí đốt" list="peer-industries" value={peerForm.industry} onChange={(e) => setPeerForm({ ...peerForm, industry: e.target.value })} className="w-64 border border-slate-300 rounded-md px-2 py-1" />
-                    <datalist id="peer-industries">{peerIndustries.map((x) => <option key={x} value={x} />)}</datalist>
-                    <input placeholder="Báo cáo, ví dụ BCTC hợp nhất kiểm toán 2025" value={peerForm.reportNote} onChange={(e) => setPeerForm({ ...peerForm, reportNote: e.target.value })} className="w-72 border border-slate-300 rounded-md px-2 py-1" />
-                    <button onClick={savePeer} disabled={failedChecks.length > 0 || !peerForm.ticker.trim() || !peerForm.industry.trim()} className="px-3 py-1.5 rounded-md bg-indigo-600 text-white disabled:opacity-40">Lưu DN</button>
-                    {localPeers.length > 0 && (
-                      <button onClick={() => saveAs(new Blob([JSON.stringify(localPeers, null, 2)], { type: 'application/json' }), 'peer-snapshots.json')} className="px-3 py-1.5 rounded-md border border-slate-300">Xuất JSON ({localPeers.length} DN)</button>
-                    )}
-                  </div>
-                  {failedChecks.length > 0 && <p className="text-xs text-red-600">Chưa lưu được: {failedChecks.length} đẳng thức kế toán không khớp.</p>}
-                </div>
-                {peerIndustries.length + benchmarks.length > 0 ? (
-                  <>
-                    <select value={activeKey} onChange={(e) => setBenchmarkKey(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm">
-                      {peerIndustries.map((x) => (
-                        <option key={`peer:${x}`} value={`peer:${x}`}>Trung vị tự tính: {x}</option>
-                      ))}
-                      {benchmarks.map((b, i) => (
-                        <option key={`src:${i}`} value={`src:${i}`}>{b.industry} · {b.sourceName} · kỳ {b.period}</option>
-                      ))}
-                    </select>
-                    {selectedBenchmark && (
-                      <p className="text-xs text-slate-600">
-                        Nguồn: <a href={selectedBenchmark.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{selectedBenchmark.sourceName}</a>, lấy ngày {selectedBenchmark.retrievedAt}, kỳ {selectedBenchmark.period}. Kỳ báo cáo của DN: {ratios[0]?.values[0]?.periodLabel}.
-                        {selectedBenchmark.definitionNote ? ` Định nghĩa của nguồn: ${selectedBenchmark.definitionNote}` : ''}
-                      </p>
-                    )}
-                    {peerResult && (
-                      <p className="text-xs text-slate-600">
-                        {peerResult.peers.length} DN trong nhóm (không tính chính DN đang phân tích): {peerResult.peers.map((p) => `${p.ticker} (${p.period}${p.reportNote ? `, ${p.reportNote}` : ''})`).join('; ') || 'chưa có'}.
-                        {peerResult.peers.length < MIN_PEERS && ` Cần thêm ${MIN_PEERS - peerResult.peers.length} DN nữa để tính trung vị.`}
-                      </p>
-                    )}
-                    <table className="w-full text-sm text-slate-700">
-                      <thead className="text-xs bg-slate-100">
-                        <tr>
-                          <th className="px-2 py-2 text-left">Chỉ số</th>
-                          <th className="px-2 py-2 text-left">Công thức của app</th>
-                          <th className="px-2 py-2 text-right">Doanh nghiệp</th>
-                          <th className="px-2 py-2 text-right">{peerResult ? 'Trung vị ngành' : 'Trung bình ngành'}</th>
-                          {peerResult && <th className="px-2 py-2 text-right">Q1 – Q3 (n)</th>}
-                          <th className="px-2 py-2 text-right">Lệch</th>
-                          <th className="px-2 py-2">Góc nhìn chủ nợ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {comparison.map((c) => (
-                          <tr key={c.ratioId} className="border-b border-slate-100">
-                            <td className="px-2 py-1.5">{c.name}</td>
-                            <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.company, c.unit)}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.industry, c.unit)}</td>
-                            {peerResult && (() => {
-                              const st = peerResult.stats.find((x) => x.ratioId === c.ratioId);
-                              return <td className="px-2 py-1.5 text-right tabular-nums text-xs text-slate-500">{st && st.q1 !== null ? `${formatRatio(st.q1, c.unit)} – ${formatRatio(st.q3, c.unit)}` : '–'} ({st?.n ?? 0})</td>;
-                            })()}
-                            <td className="px-2 py-1.5 text-right tabular-nums">{c.relative === null ? '–' : `${c.relative >= 0 ? '+' : '−'}${Math.abs(c.relative * 100).toFixed(0)}%`}</td>
-                            <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </>
-                ) : (
-                  <p className="text-sm text-slate-600">Chưa có số ngành. Lưu các DN cùng ngành ở trên, hoặc nhập một bộ số có nguồn ở dưới.</p>
-                )}
-                <details className="border border-slate-100 rounded-lg p-3">
-                  <summary className="text-sm font-semibold text-slate-800 cursor-pointer">Thêm bộ số trung bình ngành từ nguồn bên ngoài (có link, ngày, kỳ)</summary>
-                  <div className="grid sm:grid-cols-2 gap-2 mt-3 text-sm">
-                    {([
-                      ['industry', 'Ngành (ghi cả mã ICB nếu có)'],
-                      ['sourceName', 'Tên nguồn, ví dụ Vietstock'],
-                      ['url', 'Đường dẫn trang lấy số (https)'],
-                      ['retrievedAt', 'Ngày lấy số (YYYY-MM-DD)'],
-                      ['period', 'Kỳ số liệu của nguồn, ví dụ 2025'],
-                      ['definitionNote', 'Định nghĩa của nguồn (nếu có)'],
-                    ] as const).map(([k, label]) => (
-                      <input key={k} placeholder={label} value={draftBenchmark[k] ?? ''} onChange={(e) => setDraftBenchmark({ ...draftBenchmark, [k]: e.target.value })} className="border border-slate-300 rounded-md px-2 py-1" />
-                    ))}
-                    {BENCHMARK_METRICS.map((m) => {
-                      const r = ratios.find((x) => x.id === m.ratioId);
-                      return (
-                        <label key={m.ratioId} className="flex items-center justify-between gap-2 text-xs">
-                          <span>{r?.name ?? m.ratioId} ({r?.unit === '%' ? '%' : r?.unit === 'days' ? 'ngày' : 'lần'})</span>
-                          <input value={draftBenchmark.values[m.ratioId] ?? ''} onChange={(e) => setDraftBenchmark({ ...draftBenchmark, values: { ...draftBenchmark.values, [m.ratioId]: e.target.value } })} className="w-24 border border-slate-300 rounded px-1 py-0.5 text-right tabular-nums" />
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {benchmarkErrors.length > 0 && <ul className="text-xs text-red-600 mt-2 list-disc pl-5">{benchmarkErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
-                  <div className="flex gap-2 mt-3">
-                    <button onClick={saveBenchmark} className="px-3 py-1.5 text-sm rounded-md bg-indigo-600 text-white">Lưu bộ số</button>
-                    {localBenchmarks.length > 0 && (
-                      <button
-                        onClick={() => saveAs(new Blob([JSON.stringify(localBenchmarks, null, 2)], { type: 'application/json' }), 'industry-benchmarks.json')}
-                        className="px-3 py-1.5 text-sm rounded-md border border-slate-300"
-                      >
-                        Xuất JSON
-                      </button>
-                    )}
-                  </div>
-                </details>
-              </div>
-            )}
-
             {activeTab === 'flags' && footnoteFacts && (
               <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
                 <p className="text-xs text-slate-500">
@@ -1211,12 +964,12 @@ export default function FinancialAnalysis() {
             >
               <ArrowLeft className="w-4 h-4" /> Chọn file khác
             </button>
-            <button 
-              onClick={handleGenerateAnalysis}
+            <button
+              onClick={() => { setResultTab('overview'); setAppState('result'); }}
               disabled={isProcessing}
               className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
             >
-              {isProcessing ? <><Loader2 className="w-5 h-5 animate-spin" /> Đang phân tích...</> : '2. Suy luận bằng Gemini'}
+              Tính chỉ số →
             </button>
           </div>
         </div>
@@ -1230,10 +983,260 @@ export default function FinancialAnalysis() {
               onClick={() => setAppState('verification')}
               className="px-4 py-2 text-slate-600 hover:bg-slate-100 font-medium rounded-lg transition-colors flex items-center gap-2"
             >
-              <ArrowLeft className="w-4 h-4" /> Quay lại xem Bảng tính Động
+              <ArrowLeft className="w-4 h-4" /> Quay lại kiểm chứng số liệu
             </button>
           </div>
 
+          {/* Step 3 tabs: everything here is computed in code from the verified figures */}
+          <div className="flex overflow-x-auto gap-2 pb-2 mb-6">
+            <button onClick={() => setResultTab('overview')} className={tabClass(resultTab === 'overview')}><BarChart3 className="w-4 h-4" /> Tổng quan</button>
+            <button onClick={() => setResultTab('ratios')} className={tabClass(resultTab === 'ratios')}><Calculator className="w-4 h-4" /> Chỉ số tài chính</button>
+            <button onClick={() => setResultTab('scores')} className={tabClass(resultTab === 'scores')}><ShieldAlert className="w-4 h-4" /> Tín dụng &amp; Forensic</button>
+            <button onClick={() => setResultTab('industry')} className={tabClass(resultTab === 'industry')}><Scale className="w-4 h-4" /> So sánh ngành</button>
+            {notesSummary && (
+              <button onClick={() => setResultTab('notes')} className={tabClass(resultTab === 'notes')}><AlertCircle className="w-4 h-4" /> Thuyết minh (AI)</button>
+            )}
+          </div>
+
+          <div className="mb-8">
+            {resultTab === 'notes' && notesSummary && (
+              <div className="bg-white rounded-xl border border-amber-200 p-8 shadow-sm overflow-y-auto max-h-[600px] animate-in fade-in prose prose-slate max-w-none prose-h2:text-amber-800 prose-h3:text-amber-700 prose-strong:text-slate-800">
+                <p className="text-xs text-amber-700 not-prose mb-4">Nhận định định tính do AI đọc thuyết minh, chưa được kiểm chứng bằng code.</p>
+                <Markdown>{notesSummary}</Markdown>
+              </div>
+            )}
+
+            {resultTab === 'ratios' && (
+              <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in">
+                <p className="text-xs text-slate-500 mb-3">
+                  Tính bằng code từ các dòng theo Mã số VAS, đơn vị báo cáo: {statements.unitLabel}. Chỉ số dùng số dư bình quân chỉ có cho kỳ này; số ngày giả định kỳ 12 tháng (365 ngày).
+                </p>
+                <table className="w-full text-sm text-left text-slate-700 min-w-max">
+                  <thead className="text-xs text-slate-700 bg-slate-100 border-y border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3">Chỉ số</th>
+                      <th className="px-4 py-3">Công thức</th>
+                      {ratios[0]?.values.map((v, i) => <th key={i} className="px-4 py-3 text-right">{v.periodLabel}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ratios.map((r, i) => (
+                      <tr key={r.id} className="border-b border-slate-100 last:border-0">
+                        <td className="px-4 py-2.5">
+                          {(i === 0 || ratios[i - 1].group !== r.group) && <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-0.5">{r.group}</span>}
+                          <span className="font-medium text-slate-900">{r.name}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-slate-500">{r.formula}</td>
+                        {r.values.map((v, j) => (
+                          <td key={j} className="px-4 py-2.5 text-right tabular-nums" title={v.note}>
+                            {v.value === null ? <span className="text-slate-400">N/A</span> : formatRatio(v.value, r.unit)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {resultTab === 'scores' && (
+              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
+                <p className="text-xs text-slate-500">
+                  Tính bằng code từ Mã số VAS, dùng cả hai cột của báo cáo nên chỉ có cho kỳ này. Mỗi điểm ghi rõ công thức và nguồn của ngưỡng; thiếu dòng nào thì báo N/A, không ước lượng.
+                </p>
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg p-3">
+                  Đây là chỉ báo phân tích để tham khảo, không phải xếp hạng tín nhiệm (Nghị định 88/2014/NĐ-CP). Altman Z'' và Beneish M chưa được kiểm chứng tại Việt Nam nên không kèm kết luận. Không áp dụng cho ngân hàng, công ty chứng khoán và bảo hiểm.
+                </p>
+                {scores.map((sc) => (
+                  <div key={sc.id} className="border border-slate-100 rounded-lg p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide">{sc.group}</span>
+                        <span className="font-semibold text-slate-900">{sc.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg font-bold tabular-nums text-slate-900">{sc.value === null ? 'N/A' : formatScore(sc)}</span>
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${TONE_CLASS[sc.zone.tone]}`}>{sc.zone.label}</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1 font-mono">{sc.formula}</p>
+                    {sc.components.length > 0 && (
+                      <table className="w-full text-xs mt-2 text-slate-600">
+                        <tbody>
+                          {sc.components.map((c) => (
+                            <tr key={c.name} className="border-t border-slate-50">
+                              <td className="py-1 pr-2">{c.name}</td>
+                              <td className="py-1 pr-2 text-slate-400">{c.formula}</td>
+                              <td className="py-1 text-right tabular-nums">{c.value === null ? 'N/A' : Math.abs(c.value) >= 1e6 ? (c.value * statements.unitMultiplier / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tỷ' : c.value.toLocaleString('vi-VN', { maximumFractionDigits: 4 })}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {sc.missing.length > 0 && <p className="text-xs text-red-600 mt-2">Thiếu: {sc.missing.join(', ')}</p>}
+                    {sc.note && (sc.value !== null || sc.blocked) && <p className="text-xs text-amber-700 mt-2">{sc.note}</p>}
+                    <p className="text-[11px] text-slate-400 mt-2">Nguồn: {sc.source}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {resultTab === 'industry' && (
+              <div className="border border-slate-200 rounded-xl bg-white p-4 animate-in fade-in space-y-4">
+                <p className="text-xs text-slate-500">
+                  Hai loại số ngành: trung vị app tự tính từ BCTC các DN cùng ngành bạn đã lưu (cùng công thức, truy được từng DN), hoặc bộ số chép từ nguồn bên ngoài kèm đường dẫn, ngày lấy và kỳ. App không tự ước lượng số ngành. Nguồn bên ngoài có thể định nghĩa khác (ví dụ ROE theo VCSH cuối kỳ), nên hãy so cột công thức trước khi kết luận. "Tương đương" nghĩa là lệch trong ±{SIMILAR_BAND * 100}%, là mốc đọc nhanh do app đặt.
+                </p>
+                <div className="border border-emerald-100 bg-emerald-50/40 rounded-lg p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-800">Mốc chính thức: {NSO.source.publisher}</p>
+                    <select value={nsoSector} onChange={(e) => setNsoSector(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm max-w-xs">
+                      {NSO.rows.map((r) => (
+                        <option key={r.name} value={r.name}>{r.group === 'industry' ? '' : r.group === 'size' ? 'Quy mô: ' : r.group === 'ownership' ? 'Loại hình: ' : ''}{r.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Nguồn: <a href={NSO.source.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{NSO.source.title}</a> (xuất bản {NSO.source.published}, số liệu năm {NSO.source.dataYear}, lấy ngày {NSO.source.retrievedAt}). Chỉ số của DN ở bảng này tính theo đúng định nghĩa của nguồn: lợi nhuận <b>trước thuế</b>, số dư bình quân. Tổng thể là toàn bộ DN đang hoạt động (phần lớn là DN nhỏ, không niêm yết), ngành chia rộng (điện và khí đốt chung một nhóm), nên đây là mốc nền, không phải nhóm so sánh trực tiếp.
+                  </p>
+                  <table className="w-full text-sm text-slate-700">
+                    <thead className="text-xs bg-slate-100">
+                      <tr>
+                        <th className="px-2 py-2 text-left">Chỉ số</th>
+                        <th className="px-2 py-2 text-left">Công thức</th>
+                        <th className="px-2 py-2 text-right">Doanh nghiệp</th>
+                        <th className="px-2 py-2 text-right">Nhóm {NSO.source.dataYear}</th>
+                        <th className="px-2 py-2 text-right">BQ 2021–2024</th>
+                        <th className="px-2 py-2">Góc nhìn chủ nợ</th>
+                        <th className="px-2 py-2 text-left">Nguồn</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {nsoComparison.map((c) => (
+                        <tr key={c.id} className="border-b border-slate-100">
+                          <td className="px-2 py-1.5">{c.name}</td>
+                          <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.company, c.unit)}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{fmtNso(c.sector, c.unit)}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums text-slate-500">{fmtNso(c.sectorAvg, c.unit)}</td>
+                          <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
+                          <td className="px-2 py-1.5 text-xs text-slate-500">Biểu {c.table}, tr. {c.page}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="border border-indigo-100 bg-indigo-50/40 rounded-lg p-3 space-y-2">
+                  <p className="text-sm font-semibold text-slate-800">Lưu doanh nghiệp này vào bộ so sánh ngành</p>
+                  <p className="text-xs text-slate-500">Trung vị ngành được app tự tính từ các DN đã lưu cùng tên ngành (tối thiểu {MIN_PEERS} DN), bằng đúng công thức của app. Chỉ lưu được khi mọi đẳng thức kế toán khớp. Nên dùng BCTC năm đã kiểm toán.</p>
+                  <div className="flex flex-wrap gap-2 text-sm">
+                    <input placeholder="Mã CK, ví dụ GAS" value={peerForm.ticker} onChange={(e) => setPeerForm({ ...peerForm, ticker: e.target.value })} className="w-32 border border-slate-300 rounded-md px-2 py-1" />
+                    <input placeholder="Ngành (ICB), ví dụ Phân phối khí đốt" list="peer-industries" value={peerForm.industry} onChange={(e) => setPeerForm({ ...peerForm, industry: e.target.value })} className="w-64 border border-slate-300 rounded-md px-2 py-1" />
+                    <datalist id="peer-industries">{peerIndustries.map((x) => <option key={x} value={x} />)}</datalist>
+                    <input placeholder="Báo cáo, ví dụ BCTC hợp nhất kiểm toán 2025" value={peerForm.reportNote} onChange={(e) => setPeerForm({ ...peerForm, reportNote: e.target.value })} className="w-72 border border-slate-300 rounded-md px-2 py-1" />
+                    <button onClick={savePeer} disabled={failedChecks.length > 0 || !peerForm.ticker.trim() || !peerForm.industry.trim()} className="px-3 py-1.5 rounded-md bg-indigo-600 text-white disabled:opacity-40">Lưu DN</button>
+                    {localPeers.length > 0 && (
+                      <button onClick={() => saveAs(new Blob([JSON.stringify(localPeers, null, 2)], { type: 'application/json' }), 'peer-snapshots.json')} className="px-3 py-1.5 rounded-md border border-slate-300">Xuất JSON ({localPeers.length} DN)</button>
+                    )}
+                  </div>
+                  {failedChecks.length > 0 && <p className="text-xs text-red-600">Chưa lưu được: {failedChecks.length} đẳng thức kế toán không khớp.</p>}
+                </div>
+                {peerIndustries.length + benchmarks.length > 0 ? (
+                  <>
+                    <select value={activeKey} onChange={(e) => setBenchmarkKey(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-sm">
+                      {peerIndustries.map((x) => (
+                        <option key={`peer:${x}`} value={`peer:${x}`}>Trung vị tự tính: {x}</option>
+                      ))}
+                      {benchmarks.map((b, i) => (
+                        <option key={`src:${i}`} value={`src:${i}`}>{b.industry} · {b.sourceName} · kỳ {b.period}</option>
+                      ))}
+                    </select>
+                    {selectedBenchmark && (
+                      <p className="text-xs text-slate-600">
+                        Nguồn: <a href={selectedBenchmark.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{selectedBenchmark.sourceName}</a>, lấy ngày {selectedBenchmark.retrievedAt}, kỳ {selectedBenchmark.period}. Kỳ báo cáo của DN: {ratios[0]?.values[0]?.periodLabel}.
+                        {selectedBenchmark.definitionNote ? ` Định nghĩa của nguồn: ${selectedBenchmark.definitionNote}` : ''}
+                      </p>
+                    )}
+                    {peerResult && (
+                      <p className="text-xs text-slate-600">
+                        {peerResult.peers.length} DN trong nhóm (không tính chính DN đang phân tích): {peerResult.peers.map((p) => `${p.ticker} (${p.period}${p.reportNote ? `, ${p.reportNote}` : ''})`).join('; ') || 'chưa có'}.
+                        {peerResult.peers.length < MIN_PEERS && ` Cần thêm ${MIN_PEERS - peerResult.peers.length} DN nữa để tính trung vị.`}
+                      </p>
+                    )}
+                    <table className="w-full text-sm text-slate-700">
+                      <thead className="text-xs bg-slate-100">
+                        <tr>
+                          <th className="px-2 py-2 text-left">Chỉ số</th>
+                          <th className="px-2 py-2 text-left">Công thức của app</th>
+                          <th className="px-2 py-2 text-right">Doanh nghiệp</th>
+                          <th className="px-2 py-2 text-right">{peerResult ? 'Trung vị ngành' : 'Trung bình ngành'}</th>
+                          {peerResult && <th className="px-2 py-2 text-right">Q1 – Q3 (n)</th>}
+                          <th className="px-2 py-2 text-right">Lệch</th>
+                          <th className="px-2 py-2">Góc nhìn chủ nợ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {comparison.map((c) => (
+                          <tr key={c.ratioId} className="border-b border-slate-100">
+                            <td className="px-2 py-1.5">{c.name}</td>
+                            <td className="px-2 py-1.5 text-xs font-mono text-slate-500">{c.formula}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.company, c.unit)}</td>
+                            <td className="px-2 py-1.5 text-right tabular-nums">{formatRatio(c.industry, c.unit)}</td>
+                            {peerResult && (() => {
+                              const st = peerResult.stats.find((x) => x.ratioId === c.ratioId);
+                              return <td className="px-2 py-1.5 text-right tabular-nums text-xs text-slate-500">{st && st.q1 !== null ? `${formatRatio(st.q1, c.unit)} – ${formatRatio(st.q3, c.unit)}` : '–'} ({st?.n ?? 0})</td>;
+                            })()}
+                            <td className="px-2 py-1.5 text-right tabular-nums">{c.relative === null ? '–' : `${c.relative >= 0 ? '+' : '−'}${Math.abs(c.relative * 100).toFixed(0)}%`}</td>
+                            <td className="px-2 py-1.5"><span className={`text-xs px-2 py-0.5 rounded-full ${POSITION_CLASS[c.position]}`}>{POSITION_LABEL[c.position]}</span></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                ) : (
+                  <p className="text-sm text-slate-600">Chưa có số ngành. Lưu các DN cùng ngành ở trên, hoặc nhập một bộ số có nguồn ở dưới.</p>
+                )}
+                <details className="border border-slate-100 rounded-lg p-3">
+                  <summary className="text-sm font-semibold text-slate-800 cursor-pointer">Thêm bộ số trung bình ngành từ nguồn bên ngoài (có link, ngày, kỳ)</summary>
+                  <div className="grid sm:grid-cols-2 gap-2 mt-3 text-sm">
+                    {([
+                      ['industry', 'Ngành (ghi cả mã ICB nếu có)'],
+                      ['sourceName', 'Tên nguồn, ví dụ Vietstock'],
+                      ['url', 'Đường dẫn trang lấy số (https)'],
+                      ['retrievedAt', 'Ngày lấy số (YYYY-MM-DD)'],
+                      ['period', 'Kỳ số liệu của nguồn, ví dụ 2025'],
+                      ['definitionNote', 'Định nghĩa của nguồn (nếu có)'],
+                    ] as const).map(([k, label]) => (
+                      <input key={k} placeholder={label} value={draftBenchmark[k] ?? ''} onChange={(e) => setDraftBenchmark({ ...draftBenchmark, [k]: e.target.value })} className="border border-slate-300 rounded-md px-2 py-1" />
+                    ))}
+                    {BENCHMARK_METRICS.map((m) => {
+                      const r = ratios.find((x) => x.id === m.ratioId);
+                      return (
+                        <label key={m.ratioId} className="flex items-center justify-between gap-2 text-xs">
+                          <span>{r?.name ?? m.ratioId} ({r?.unit === '%' ? '%' : r?.unit === 'days' ? 'ngày' : 'lần'})</span>
+                          <input value={draftBenchmark.values[m.ratioId] ?? ''} onChange={(e) => setDraftBenchmark({ ...draftBenchmark, values: { ...draftBenchmark.values, [m.ratioId]: e.target.value } })} className="w-24 border border-slate-300 rounded px-1 py-0.5 text-right tabular-nums" />
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {benchmarkErrors.length > 0 && <ul className="text-xs text-red-600 mt-2 list-disc pl-5">{benchmarkErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
+                  <div className="flex gap-2 mt-3">
+                    <button onClick={saveBenchmark} className="px-3 py-1.5 text-sm rounded-md bg-indigo-600 text-white">Lưu bộ số</button>
+                    {localBenchmarks.length > 0 && (
+                      <button
+                        onClick={() => saveAs(new Blob([JSON.stringify(localBenchmarks, null, 2)], { type: 'application/json' }), 'industry-benchmarks.json')}
+                        className="px-3 py-1.5 text-sm rounded-md border border-slate-300"
+                      >
+                        Xuất JSON
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
+            )}
+
+          </div>
+
+          {resultTab === 'overview' && (<>
           {/* Biểu đồ rendering (Re-used - Tùy chọn nếu AI extract được) */}
           {(chartData.revenueProfit.length > 0 || chartData.assets.length > 0 || chartData.cashFlow.length > 0) && (
             <div className="mb-8 space-y-6">
@@ -1344,9 +1347,27 @@ export default function FinancialAnalysis() {
             </ul>
           </div>
 
-          {analysisError && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-6 mb-12 text-sm">
-              Phần phân tích định tính bằng AI chưa chạy được: {analysisError} Các nhận định ở trên vẫn đầy đủ vì được tính bằng code.
+          </>)}
+
+          {/* Step 4: optional AI commentary, run only when the user asks for it */}
+          {!result && (
+            <div className="bg-white rounded-2xl border border-dashed border-violet-300 p-6 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Bước 4 · Nhận định của AI <span className="ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded-md bg-violet-100 text-violet-800">AI viết · tham khảo</span></h3>
+                <p className="text-sm text-slate-600 mt-1">Gemini chỉ viết lời bình dựa trên các số đã tính ở trên, không tính lại số. Các con số trong bài được đối chiếu lại bằng code.</p>
+                {analysisError && (
+                  <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
+                    AI chưa chạy được: {analysisError} Các kết quả phía trên vẫn đầy đủ vì được tính bằng code.
+                  </p>
+                )}
+              </div>
+              <button
+                onClick={handleGenerateAnalysis}
+                disabled={isProcessing}
+                className="px-6 py-3 bg-violet-700 hover:bg-violet-800 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 flex items-center gap-2 shrink-0"
+              >
+                {isProcessing ? <><Loader2 className="w-5 h-5 animate-spin" /> Đang viết...</> : analysisError ? <><RefreshCw className="w-4 h-4" /> Thử lại</> : 'Viết nhận định'}
+              </button>
             </div>
           )}
 
