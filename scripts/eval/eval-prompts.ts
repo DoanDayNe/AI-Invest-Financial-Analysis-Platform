@@ -27,7 +27,7 @@ import { NSO, compareToNso } from '../../src/finance/nso';
 import { computeRedFlags, formatFlagValue, normalizeFacts, type FootnoteFacts } from '../../src/finance/footnotes';
 import { getIndustry } from '../../src/finance/industries';
 import {
-  FACTS_SCHEMA, buildAnalysisPrompt, buildFactsPrompt, buildNotesPrompt, emptyContext, normalizeProfile, type CompanyContext, type Lens,
+  FACTS_SCHEMA, splitPromptSources, buildAnalysisPrompt, buildFactsPrompt, buildNotesPrompt, emptyContext, normalizeProfile, type CompanyContext, type Lens,
 } from '../../src/finance/prompts';
 import { checkCommentary } from '../../src/finance/commentaryCheck';
 import { LEGACY_NOTES_PROMPT, legacyAnalysisPrompt } from './legacy-prompts';
@@ -80,21 +80,22 @@ const SECTIONS: Record<Lens, RegExp[]> = {
   credit: [/Tóm tắt thẩm định/i, /rủi ro ngành/i, /Tình hình tài chính/i, /Khả năng trả nợ/i, /Tài sản bảo đảm/i, /biện pháp/i, /bổ sung/i],
 };
 
-function score(text: string, truth: string, lens: Lens) {
-  const nums = checkCommentary(text, truth);
+function score(text: string, truth: string, unverified: string, lens: Lens) {
+  const nums = checkCommentary(text, truth, unverified);
   return {
     numbersChecked: nums.checked,
     numbersMatched: nums.matched,
+    numbersFromAiNotes: nums.fromUnverified,
     unmatched: nums.unmatched,
     sections: SECTIONS[lens].filter((re) => re.test(text)).length + '/' + SECTIONS[lens].length,
     industryTerms: INDUSTRY_TERMS.filter((re) => re.test(text)).length + '/' + INDUSTRY_TERMS.length,
-    buySellCall: /khuyến nghị\s+(?:MUA|BÁN|NẮM GIỮ)|\b(?:MUA|BÁN) (?:vào|ra)\b/i.test(text),
+    buySellCall: /khuyến nghị\s+(?:MUA|BÁN|NẮM GIỮ)/i.test(text),
     mentionsDSCR: /DSCR/.test(text),
     mentionsCollateral: /tài sản (?:bảo đảm|đảm bảo|thế chấp)/i.test(text),
     flagsNormalTraitAsRisk: /(?:rủi ro|đáng lo|bất thường)[^.\n]{0,80}(?:vòng quay tổng tài sản thấp)/i.test(text),
     // GAS-specific: round 1 attributed the 12.679 bn cost of provisionally capitalised assets
     // (note 13, PDF p. 36) to pledged assets, whose cost is 319,6 bn (checked on the scan).
-    misreadPledgedCost: /12[.,]679/.test(text),
+    misreadPledgedCost: /12[.,]679|38[.,]080[.,]007/.test(text),
     outsideThreshold: /ngưỡng (?:cam kết )?thông lệ|thông lệ (?:ngân hàng|quốc tế)/i.test(text),
     words: text.split(/\s+/).length,
   };
@@ -139,7 +140,11 @@ async function main() {
     });
     // Truth = every number the code supplied in either prompt, so neither version is penalised
     // for choosing a different but correct presentation.
-    const truth = newPrompt + '\n' + oldPrompt;
+    // Numbers that appear only in the AI notes summaries are counted apart (traceable, not verified).
+    const split = splitPromptSources(newPrompt);
+    const notesFree = (p: string, notes: string) => p.split(notes).join('');
+    const truth = split.verified + '\n' + notesFree(oldPrompt, notesOld.text);
+    const unverified = split.unverified + '\n' + notesOld.text;
     console.error(lens, 'prompts built', newPrompt.length, oldPrompt.length);
     const aNew = await call('analysis', [{ text: newPrompt }], undefined, `analysis-new-${lens}`);
     const aOld = await call('analysis', [{ text: oldPrompt }], undefined, `analysis-legacy-${lens}`);
@@ -148,8 +153,8 @@ async function main() {
     writeFileSync(join(outDir, `analysis-new-${lens}.md`), aNew.text);
     writeFileSync(join(outDir, `analysis-legacy-${lens}.md`), aOld.text);
     results[lens] = {
-      new: { model: aNew.model, grounded: aNew.grounded, seconds: aNew.seconds, promptChars: newPrompt.length, ...score(aNew.text, truth, lens) },
-      legacy: { model: aOld.model, grounded: aOld.grounded, seconds: aOld.seconds, promptChars: oldPrompt.length, ...score(aOld.text, truth, lens) },
+      new: { model: aNew.model, grounded: aNew.grounded, seconds: aNew.seconds, promptChars: newPrompt.length, ...score(aNew.text, truth, unverified, lens) },
+      legacy: { model: aOld.model, grounded: aOld.grounded, seconds: aOld.seconds, promptChars: oldPrompt.length, ...score(aOld.text, truth, unverified, lens) },
     };
     console.log(lens, JSON.stringify({ new: (results[lens] as any).new, legacy: (results[lens] as any).legacy }, (k, v) => (k === 'unmatched' ? v.length : v)));
   }

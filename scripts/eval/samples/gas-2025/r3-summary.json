@@ -1,0 +1,238 @@
+{
+  "date": "2026-12-12T08:34:45.857Z",
+  "report": "PV GAS FY2025 audited consolidated",
+  "identities": "79 pass, 0 fail",
+  "facts": {
+    "model": "?",
+    "seconds": 0,
+    "profile": {
+      "principalActivities": "Hoạt động chính của Tổng Công ty bao gồm thu gom, nhập khẩu, vận chuyển, tàng trữ, chế biến, phân phối, kinh doanh khí và các sản phẩm khí.",
+      "ticker": "GAS",
+      "industry": "utilities_power_gas_water",
+      "page": 14,
+      "quote": "Hoạt động chính của Tổng Công ty bao gồm thu gom, nhập khẩu, vận chuyển, tàng trữ, chế biến, phân phối, kinh doanh khí và các sản phẩm khí."
+    },
+    "facts": {
+      "auditOpinion": {
+        "type": "unqualified",
+        "emphasisOfMatter": false,
+        "page": 8,
+        "quote": "Theo ý kiến của chúng tôi, báo cáo tài chính hợp nhất đã phản ánh trung thực và hợp lý, trên các khía cạnh trọng yếu, tình hình tài chính hợp nhất của Tổng Công ty tại ngày 31 tháng 12 năm 2025, cũng như kết quả hoạt động kinh doanh hợp nhất và tình hình lưu chuyển tiền tệ hợp nhất cho năm tài chính kết thúc cùng ngày"
+      },
+      "relatedPartyReceivables": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      },
+      "relatedPartyRevenue": {
+        "current": "28.917.992.325.683",
+        "prior": "18.721.078.992.983",
+        "page": 57,
+        "quote": "Doanh thu với các bên liên quan chủ yếu (chi tiết tại Thuyết minh số 36): 28.917.992.325.683"
+      },
+      "staffAdvances": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      },
+      "pledgedAssets": {
+        "current": null,
+        "prior": null,
+        "page": 36,
+        "quote": "Tại ngày 31 tháng 12 năm 2025, tài sản cố định hữu hình của Tổng Công ty với nguyên giá và giá trị còn lại lần lượt là 319.639.035.653 VND và 33.400.501.839 VND... đã được dùng để làm tài sản thế chấp cho các khoản vay của Tổng Công ty"
+      },
+      "guaranteesForOthers": {
+        "current": null,
+        "prior": null,
+        "page": null,
+        "quote": ""
+      }
+    }
+  },
+  "results": {
+    "investment": {
+      "new": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 18,
+        "promptChars": 24103,
+        "numbersChecked": 81,
+        "numbersMatched": 72,
+        "numbersFromAiNotes": 9,
+        "unmatched": [],
+        "sections": "7/7",
+        "industryTerms": "4/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": true,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 1142
+      },
+      "legacy": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 30,
+        "promptChars": 39176,
+        "numbersChecked": 106,
+        "numbersMatched": 54,
+        "numbersFromAiNotes": 32,
+        "unmatched": [
+          {
+            "text": "93.568,2 tỷ",
+            "context": "ngành năng lượng Việt Nam với quy mô tài sản mở rộng lên **93.568,2 tỷ VND** (tăng 14,3% so với đầu"
+          },
+          {
+            "text": "103.564,1 tỷ",
+            "context": "1 tỷ VND**, tăng trưởng ấn tượng **30,5%** so với năm 2024 (103.564,1 tỷ VND). Sự tăng trưởng này chủ"
+          },
+          {
+            "text": "17.050,6 tỷ",
+            "context": "tăng doanh thu, dẫn đến lợi nhuận gộp giảm nhẹ 3,4%, đạt **17.050,6 tỷ VND**. * **Biên lợi nhuận gộ"
+          },
+          {
+            "text": "5,6 lần",
+            "context": "* (vượt xa mức 1,5% toàn ngành); ROE đạt **22,2%** (gấp hơn 5,6 lần mức 3,9% toàn ngành); ROS đạt"
+          },
+          {
+            "text": "2.971,7 tỷ",
+            "context": "1.439,8 tỷ VND) và vay dài hạn (1.531,9 tỷ VND) tổng cộng **2.971,7 tỷ VND**. Tỷ lệ Nợ vay / Vốn chủ"
+          },
+          {
+            "text": "6.876,5 tỷ",
+            "context": ". * **Tiền và Đầu tư tài chính ngắn hạn:** Tổng số dư Tiền (6.876,5 tỷ VND) và Tiền gửi có kỳ hạn (3"
+          },
+          {
+            "text": "32.890,6 tỷ",
+            "context": ":** Tổng số dư Tiền (6.876,5 tỷ VND) và Tiền gửi có kỳ hạn (32.890,6 tỷ VND) đạt tới **39.767,1 tỷ VN"
+          },
+          {
+            "text": "39.767,1 tỷ",
+            "context": "5 tỷ VND) và Tiền gửi có kỳ hạn (32.890,6 tỷ VND) đạt tới **39.767,1 tỷ VND** (chiếm 42,5% tổng tài s"
+          },
+          {
+            "text": "42,5%",
+            "context": "kỳ hạn (32.890,6 tỷ VND) đạt tới **39.767,1 tỷ VND** (chiếm 42,5% tổng tài sản). * **Nợ vay ròn"
+          },
+          {
+            "text": "13.040,2 tỷ",
+            "context": "thuần từ hoạt động kinh doanh (OCF) năm 2025 bứt phá đạt **13.040,2 tỷ VND** (tăng 44,3% so với 2024"
+          },
+          {
+            "text": "7,1%",
+            "context": "i nhuận. * **Quy mô EBITDA:** Đạt **17.363,9 tỷ VND** (tăng 7,1%), cung cấp nguồn lực tài chín"
+          },
+          {
+            "text": "20.895,1 tỷ",
+            "context": "y Điện Khoản mục **Phải thu ngắn hạn của khách hàng** đạt **20.895,1 tỷ VND** (tăng 24,8%), chiếm 22,"
+          },
+          {
+            "text": "22,3%",
+            "context": "ủa khách hàng** đạt **20.895,1 tỷ VND** (tăng 24,8%), chiếm 22,3% tổng tài sản. Mặc dù doanh th"
+          },
+          {
+            "text": "11,2%",
+            "context": "phòng nợ xấu đã trích lập lên tới **2.332,2 tỷ VND** (bằng 11,2% tổng phải thu khách hàng). *"
+          },
+          {
+            "text": "67,3%",
+            "context": "dự phòng rủi ro lên đến **2.271,2 tỷ VND** (tỷ lệ trích lập 67,3%). Giá trị thực có thể thu hồi"
+          },
+          {
+            "text": "92,4%",
+            "context": "trích lập dự phòng gần như toàn bộ **202,4 tỷ VND** (tỷ lệ 92,4%). * **Đánh giá:** Rủi ro dòng"
+          },
+          {
+            "text": "6,6%",
+            "context": "ngắn hạn khác** đạt **6.202,4 tỷ VND** (tăng 30,6%), chiếm 6,6% tổng tài sản (nếu tính tổng p"
+          },
+          {
+            "text": "48.000 tỷ",
+            "context": "c kỳ vững chắc**: * **Điểm mạnh cốt lõi:** Đệm tiền mặt gần 48.000 tỷ VND (bao gồm tiền gửi), nợ va"
+          },
+          {
+            "text": "5.522 tỷ",
+            "context": "rích lập). 2. Rủi ro điều chỉnh hồi tố lợi nhuận từ khoản 5.522 tỷ VND doanh thu và phí vận chuy"
+          },
+          {
+            "text": "21.200 tỷ",
+            "context": "iền đầu tư khi triển khai các siêu dự án Capex (cam kết hơn 21.200 tỷ VND cho Lô B - Ô Môn và hạ tầ"
+          }
+        ],
+        "sections": "4/7",
+        "industryTerms": "3/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": true,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": false,
+        "words": 2165
+      }
+    },
+    "credit": {
+      "new": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 20,
+        "promptChars": 23734,
+        "numbersChecked": 55,
+        "numbersMatched": 48,
+        "numbersFromAiNotes": 7,
+        "unmatched": [],
+        "sections": "7/7",
+        "industryTerms": "4/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": true,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": true,
+        "outsideThreshold": false,
+        "words": 1107
+      },
+      "legacy": {
+        "model": "gemini-3.6-flash",
+        "grounded": false,
+        "seconds": 26,
+        "promptChars": 39176,
+        "numbersChecked": 75,
+        "numbersMatched": 46,
+        "numbersFromAiNotes": 24,
+        "unmatched": [
+          {
+            "text": "42,5%",
+            "context": "ửi ngắn hạn (mã 110 + 120) đạt tới **39.767 tỷ VND** (chiếm 42,5% tổng tài sản). * **Tình trạn"
+          },
+          {
+            "text": "11,2%",
+            "context": "trích lập dự phòng nợ xấu lên tới **2.332,2 tỷ VND** (chiếm 11,2% tổng phải thu). * Rủi ro tập"
+          },
+          {
+            "text": "67,3%",
+            "context": "ích lập dự phòng rủi ro tới **2.271,2 tỷ VND** (tương đương 67,3% giá trị khoản nợ). Ngoài ra,"
+          },
+          {
+            "text": "6,6%",
+            "context": "thu ngắn hạn khác tăng 30,6% lên **6.202,4 tỷ VND** (chiếm 6,6% tổng tài sản). Thuyết minh ch"
+          },
+          {
+            "text": "3.300 tỷ",
+            "context": "i nợ:** Cần giám sát chặt chẽ khả năng thu hồi khoản nợ hơn 3.300 tỷ VND tại NT2 và tiến độ quyết"
+          }
+        ],
+        "sections": "2/7",
+        "industryTerms": "4/5",
+        "buySellCall": false,
+        "mentionsDSCR": true,
+        "mentionsCollateral": false,
+        "flagsNormalTraitAsRisk": false,
+        "misreadPledgedCost": false,
+        "outsideThreshold": true,
+        "words": 1953
+      }
+    }
+  }
+}

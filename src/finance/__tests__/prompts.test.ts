@@ -10,7 +10,7 @@ import { formatFlagValue } from '../footnotes';
 import { INDUSTRIES } from '../industries';
 import {
   EXTRACTION_SCHEMA, FACTS_SCHEMA, buildAnalysisPrompt, buildExtractPrompt, buildFactsPrompt, buildNotesPrompt,
-  change, emptyContext, fmtBn, keyFiguresTable, normalizeProfile, type CompanyContext,
+  change, emptyContext, fmtBn, keyFiguresTable, normalizeProfile, splitPromptSources, type CompanyContext,
 } from '../prompts';
 import { checkCommentary } from '../commentaryCheck';
 
@@ -144,6 +144,21 @@ describe('commentary check', () => {
   it('reads raw VND amounts from the notes as the same quantity', () => {
     const r = checkCommentary('Chi phí XDCB dở dang 2.876,9 tỷ đồng.', 'XDCB dở dang: 2.876.892.162.239 VND');
     expect(r).toMatchObject({ checked: 1, matched: 1 });
+  });
+  it('counts numbers found only in the AI notes summary apart', () => {
+    const r = checkCommentary('TSCĐ thế chấp còn lại 38,1 tỷ đồng; ROE 18,4%.', source, 'giá trị còn lại 38.080.007.714 VND');
+    expect(r).toMatchObject({ checked: 2, matched: 1, fromUnverified: 1, unmatched: [] });
+  });
+  it('splits the analysis prompt into code numbers and the AI notes summary', () => {
+    const fs = mapStatements(gasData);
+    const checks = runChecks(fs);
+    const ratios = computeRatios(fs);
+    const scores = computeScores(fs, checks);
+    const p = buildAnalysisPrompt({ ctx, fs, ratios, scores, checks, insights: [], nso: { sector: 'x', rows: [], sourceLine: 'x' }, benchmark: { label: '', rows: [] }, redFlags: [], formatFlag: formatFlagValue, notesSummary: 'Tóm tắt AI: 12.679 tỷ đồng' });
+    const s = splitPromptSources(p);
+    expect(s.unverified).toContain('12.679 tỷ đồng');
+    expect(s.verified).not.toContain('12.679 tỷ đồng');
+    expect(s.verified).toContain('[NHIỆM VỤ]');
   });
   it('skips sentences marked as outside information', () => {
     const r = checkCommentary('Giá dầu Brent giảm 15% trong năm [nguồn ngoài: Reuters]. ROE 18,4%.', source);

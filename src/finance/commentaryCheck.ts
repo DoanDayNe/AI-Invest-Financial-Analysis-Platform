@@ -74,7 +74,10 @@ export function matches(q: Quantity, truth: number): boolean {
 
 export interface CommentaryCheck {
   checked: number;
+  /** Matches a number computed or copied by code (verified). */
   matched: number;
+  /** Matches only a number in AI-written text that was fed back (e.g. the AI notes summary): traceable but not verified. */
+  fromUnverified: number;
   unmatched: { text: string; context: string }[];
 }
 
@@ -90,17 +93,29 @@ function externalRanges(text: string): [number, number][] {
   return ranges;
 }
 
-export function checkCommentary(commentary: string, sourceText: string): CommentaryCheck {
-  const truth = extractQuantities(sourceText);
+const pools = (text: string) => {
   const byKind = new Map<QuantityKind, number[]>();
-  for (const t of truth) byKind.set(t.kind, [...(byKind.get(t.kind) ?? []), t.value]);
+  for (const t of extractQuantities(text)) byKind.set(t.kind, [...(byKind.get(t.kind) ?? []), t.value]);
+  return byKind;
+};
+
+/**
+ * @param sourceText numbers the code supplied (verified).
+ * @param unverifiedText AI-written text that was also in the prompt, such as the notes summary.
+ *   A number found only there is counted apart: the model copied it faithfully, but the notes
+ *   reader may itself have misread the PDF.
+ */
+export function checkCommentary(commentary: string, sourceText: string, unverifiedText = ''): CommentaryCheck {
+  const byKind = pools(sourceText);
+  const weak = pools(unverifiedText);
   const skip = externalRanges(commentary);
-  const result: CommentaryCheck = { checked: 0, matched: 0, unmatched: [] };
+  const result: CommentaryCheck = { checked: 0, matched: 0, fromUnverified: 0, unmatched: [] };
   for (const q of extractQuantities(commentary)) {
     if (skip.some(([a, b]) => q.index >= a && q.index <= b)) continue;
     result.checked++;
     const pool = byKind.get(q.kind) ?? [];
     if (pool.some((v) => matches(q, v))) result.matched++;
+    else if ((weak.get(q.kind) ?? []).some((v) => matches(q, v))) result.fromUnverified++;
     else {
       const from = Math.max(0, q.index - 60);
       result.unmatched.push({ text: q.text, context: commentary.slice(from, q.index + q.text.length + 30).replace(/\s+/g, ' ').trim() });
