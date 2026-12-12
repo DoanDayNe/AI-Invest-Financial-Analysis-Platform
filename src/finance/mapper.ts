@@ -34,6 +34,11 @@ export function detectStatementType(sheet: ExtractedSheet): StatementType {
   return 'other';
 }
 
+/** Indices of the columns that hold reported amounts, in order (current period first). */
+export function sheetValueColumns(sheet: ExtractedSheet): number[] {
+  return findValueColumns(sheet, sheet.headers.findIndex((h) => CODE_HEADER.test((h || '').trim())));
+}
+
 /** Indices of the columns that hold reported amounts, in order. */
 function findValueColumns(sheet: ExtractedSheet, codeCol: number): number[] {
   const width = Math.max(sheet.headers.length, ...sheet.rows.map((r) => r.cells.length));

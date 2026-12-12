@@ -1,0 +1,993 @@
+{
+ "company": "FPT Corporation",
+ "ticker": "FPT",
+ "industry": "Information technology services, telecom, education",
+ "industry_key": "technology",
+ "report": "Consolidated financial statements FY2025, audited",
+ "source_url": "https://static2.vietstock.vn/data/HOSE/2025/BCTC/VN/NAM/FPT_Baocaotaichinh_2025_Kiemtoan_Hopnhat.pdf",
+ "form": "Circular 202/2014/TT-BTC (consolidated)",
+ "unit": "VND",
+ "periods": [
+  "2025-12-31",
+  "2024-12-31"
+ ],
+ "statement_pages": [
+  8,
+  14
+ ],
+ "lines": [
+  {
+   "statement": "BS",
+   "code": "100",
+   "pdf_page": 8,
+   "current": 58137438254908,
+   "prior": 45535942846453
+  },
+  {
+   "statement": "BS",
+   "code": "110",
+   "pdf_page": 8,
+   "current": 10522105729992,
+   "prior": 9315440438884
+  },
+  {
+   "statement": "BS",
+   "code": "111",
+   "pdf_page": 8,
+   "current": 8084751080186,
+   "prior": 6725619929289
+  },
+  {
+   "statement": "BS",
+   "code": "112",
+   "pdf_page": 8,
+   "current": 2437354649806,
+   "prior": 2589820509595
+  },
+  {
+   "statement": "BS",
+   "code": "120",
+   "pdf_page": 8,
+   "current": 29630986737440,
+   "prior": 21785213686808
+  },
+  {
+   "statement": "BS",
+   "code": "123",
+   "pdf_page": 8,
+   "current": 29630986737440,
+   "prior": 21785213686808
+  },
+  {
+   "statement": "BS",
+   "code": "130",
+   "pdf_page": 8,
+   "current": 14402017450105,
+   "prior": 11381523992803
+  },
+  {
+   "statement": "BS",
+   "code": "131",
+   "pdf_page": 8,
+   "current": 12734600596550,
+   "prior": 10537019113380
+  },
+  {
+   "statement": "BS",
+   "code": "132",
+   "pdf_page": 8,
+   "current": 952737932722,
+   "prior": 610379845664
+  },
+  {
+   "statement": "BS",
+   "code": "134",
+   "pdf_page": 8,
+   "current": 200405269967,
+   "prior": 136097256629
+  },
+  {
+   "statement": "BS",
+   "code": "135",
+   "pdf_page": 8,
+   "current": 9195910819,
+   "prior": 9808117590
+  },
+  {
+   "statement": "BS",
+   "code": "136",
+   "pdf_page": 8,
+   "current": 1091244484321,
+   "prior": 707751585399
+  },
+  {
+   "statement": "BS",
+   "code": "137",
+   "pdf_page": 8,
+   "current": -586166744274,
+   "prior": -619531925859
+  },
+  {
+   "statement": "BS",
+   "code": "140",
+   "pdf_page": 8,
+   "current": 2193769802339,
+   "prior": 1856756949030
+  },
+  {
+   "statement": "BS",
+   "code": "141",
+   "pdf_page": 8,
+   "current": 2277393610177,
+   "prior": 1990224486513
+  },
+  {
+   "statement": "BS",
+   "code": "149",
+   "pdf_page": 8,
+   "current": -83623807838,
+   "prior": -133467537483
+  },
+  {
+   "statement": "BS",
+   "code": "150",
+   "pdf_page": 8,
+   "current": 1388558535032,
+   "prior": 1197007778928
+  },
+  {
+   "statement": "BS",
+   "code": "151",
+   "pdf_page": 8,
+   "current": 641974035769,
+   "prior": 479707218558
+  },
+  {
+   "statement": "BS",
+   "code": "152",
+   "pdf_page": 8,
+   "current": 609517465104,
+   "prior": 648697117785
+  },
+  {
+   "statement": "BS",
+   "code": "153",
+   "pdf_page": 8,
+   "current": 137067034159,
+   "prior": 68603442585
+  },
+  {
+   "statement": "BS",
+   "code": "200",
+   "pdf_page": 9,
+   "current": 30004553379717,
+   "prior": 26464052832167
+  },
+  {
+   "statement": "BS",
+   "code": "210",
+   "pdf_page": 9,
+   "current": 564342065270,
+   "prior": 331646166008
+  },
+  {
+   "statement": "BS",
+   "code": "215",
+   "pdf_page": 9,
+   "current": 5278733014,
+   "prior": 2509722351
+  },
+  {
+   "statement": "BS",
+   "code": "216",
+   "pdf_page": 9,
+   "current": 611435814893,
+   "prior": 381508926294
+  },
+  {
+   "statement": "BS",
+   "code": "219",
+   "pdf_page": 9,
+   "current": -52372482637,
+   "prior": -52372482637
+  },
+  {
+   "statement": "BS",
+   "code": "220",
+   "pdf_page": 9,
+   "current": 17288541848861,
+   "prior": 14816131186204
+  },
+  {
+   "statement": "BS",
+   "code": "221",
+   "pdf_page": 9,
+   "current": 15359168484059,
+   "prior": 12774567961718
+  },
+  {
+   "statement": "BS",
+   "code": "222",
+   "pdf_page": 9,
+   "current": 29122042372002,
+   "prior": 24457733666511
+  },
+  {
+   "statement": "BS",
+   "code": "223",
+   "pdf_page": 9,
+   "current": -13762873887943,
+   "prior": -11683165704793
+  },
+  {
+   "statement": "BS",
+   "code": "224",
+   "pdf_page": 9,
+   "current": 1277212606,
+   "prior": 2042708364
+  },
+  {
+   "statement": "BS",
+   "code": "225",
+   "pdf_page": 9,
+   "current": 5871006196,
+   "prior": 5716034788
+  },
+  {
+   "statement": "BS",
+   "code": "226",
+   "pdf_page": 9,
+   "current": -4593793590,
+   "prior": -3673326424
+  },
+  {
+   "statement": "BS",
+   "code": "227",
+   "pdf_page": 9,
+   "current": 1928096152196,
+   "prior": 2039520516122
+  },
+  {
+   "statement": "BS",
+   "code": "228",
+   "pdf_page": 9,
+   "current": 3868883110367,
+   "prior": 3656302027788
+  },
+  {
+   "statement": "BS",
+   "code": "229",
+   "pdf_page": 9,
+   "current": -1940786958171,
+   "prior": -1616781511666
+  },
+  {
+   "statement": "BS",
+   "code": "240",
+   "pdf_page": 9,
+   "current": 1605078004898,
+   "prior": 2559766724411
+  },
+  {
+   "statement": "BS",
+   "code": "242",
+   "pdf_page": 9,
+   "current": 1605078004898,
+   "prior": 2559766724411
+  },
+  {
+   "statement": "BS",
+   "code": "250",
+   "pdf_page": 9,
+   "current": 4737863994182,
+   "prior": 3318095237260
+  },
+  {
+   "statement": "BS",
+   "code": "252",
+   "pdf_page": 9,
+   "current": 3581128517425,
+   "prior": 2281222436752
+  },
+  {
+   "statement": "BS",
+   "code": "253",
+   "pdf_page": 9,
+   "current": 3823762975906,
+   "prior": 3393737969842
+  },
+  {
+   "statement": "BS",
+   "code": "254",
+   "pdf_page": 9,
+   "current": -2667027499149,
+   "prior": -2357065169334
+  },
+  {
+   "statement": "BS",
+   "code": "255",
+   "pdf_page": 9,
+   "current": 0,
+   "prior": 200000000
+  },
+  {
+   "statement": "BS",
+   "code": "260",
+   "pdf_page": 9,
+   "current": 5808727466506,
+   "prior": 5438413518284
+  },
+  {
+   "statement": "BS",
+   "code": "261",
+   "pdf_page": 9,
+   "current": 4200230383066,
+   "prior": 3765187625417
+  },
+  {
+   "statement": "BS",
+   "code": "262",
+   "pdf_page": 9,
+   "current": 592766817279,
+   "prior": 575767686189
+  },
+  {
+   "statement": "BS",
+   "code": "269",
+   "pdf_page": 9,
+   "current": 1015730266161,
+   "prior": 1097458206678
+  },
+  {
+   "statement": "BS",
+   "code": "270",
+   "pdf_page": 9,
+   "current": 88141991634625,
+   "prior": 71999995678620
+  },
+  {
+   "statement": "BS",
+   "code": "300",
+   "pdf_page": 10,
+   "current": 44393950887086,
+   "prior": 36272455573820
+  },
+  {
+   "statement": "BS",
+   "code": "310",
+   "pdf_page": 10,
+   "current": 41524928721230,
+   "prior": 34836184067740
+  },
+  {
+   "statement": "BS",
+   "code": "311",
+   "pdf_page": 10,
+   "current": 3837081314767,
+   "prior": 4423912840298
+  },
+  {
+   "statement": "BS",
+   "code": "312",
+   "pdf_page": 10,
+   "current": 734726007595,
+   "prior": 562066755666
+  },
+  {
+   "statement": "BS",
+   "code": "313",
+   "pdf_page": 10,
+   "current": 2199487107880,
+   "prior": 2298821801748
+  },
+  {
+   "statement": "BS",
+   "code": "314",
+   "pdf_page": 10,
+   "current": 5724811126353,
+   "prior": 4341013546853
+  },
+  {
+   "statement": "BS",
+   "code": "315",
+   "pdf_page": 10,
+   "current": 1765446702057,
+   "prior": 1241089122260
+  },
+  {
+   "statement": "BS",
+   "code": "317",
+   "pdf_page": 10,
+   "current": 85650109236,
+   "prior": 92738882375
+  },
+  {
+   "statement": "BS",
+   "code": "318",
+   "pdf_page": 10,
+   "current": 4233698718701,
+   "prior": 4224649366399
+  },
+  {
+   "statement": "BS",
+   "code": "319",
+   "pdf_page": 10,
+   "current": 1014754880632,
+   "prior": 874015837328
+  },
+  {
+   "statement": "BS",
+   "code": "320",
+   "pdf_page": 10,
+   "current": 19169697497955,
+   "prior": 14446238451323
+  },
+  {
+   "statement": "BS",
+   "code": "321",
+   "pdf_page": 10,
+   "current": 599498384069,
+   "prior": 496600145127
+  },
+  {
+   "statement": "BS",
+   "code": "322",
+   "pdf_page": 10,
+   "current": 2160076871985,
+   "prior": 1835037318363
+  },
+  {
+   "statement": "BS",
+   "code": "330",
+   "pdf_page": 10,
+   "current": 2869022165856,
+   "prior": 1436271506080
+  },
+  {
+   "statement": "BS",
+   "code": "336",
+   "pdf_page": 10,
+   "current": 152241175129,
+   "prior": 131344534204
+  },
+  {
+   "statement": "BS",
+   "code": "337",
+   "pdf_page": 10,
+   "current": 149213186822,
+   "prior": 183788442785
+  },
+  {
+   "statement": "BS",
+   "code": "338",
+   "pdf_page": 10,
+   "current": 1903789988184,
+   "prior": 501115537075
+  },
+  {
+   "statement": "BS",
+   "code": "341",
+   "pdf_page": 10,
+   "current": 257727308967,
+   "prior": 356966680614
+  },
+  {
+   "statement": "BS",
+   "code": "342",
+   "pdf_page": 10,
+   "current": 405858410471,
+   "prior": 262864215119
+  },
+  {
+   "statement": "BS",
+   "code": "343",
+   "pdf_page": 10,
+   "current": 192096283,
+   "prior": 192096283
+  },
+  {
+   "statement": "BS",
+   "code": "400",
+   "pdf_page": 11,
+   "current": 43748040747539,
+   "prior": 35727540104800
+  },
+  {
+   "statement": "BS",
+   "code": "410",
+   "pdf_page": 11,
+   "current": 43745290747539,
+   "prior": 35724790104800
+  },
+  {
+   "statement": "BS",
+   "code": "411",
+   "pdf_page": 11,
+   "current": 17035071210000,
+   "prior": 14710691830000
+  },
+  {
+   "statement": "BS",
+   "code": "411a",
+   "pdf_page": 11,
+   "current": 17035071210000,
+   "prior": 14710691830000
+  },
+  {
+   "statement": "BS",
+   "code": "412",
+   "pdf_page": 11,
+   "current": 49713213411,
+   "prior": 49713213411
+  },
+  {
+   "statement": "BS",
+   "code": "414",
+   "pdf_page": 11,
+   "current": 3499547369952,
+   "prior": 1929012703454
+  },
+  {
+   "statement": "BS",
+   "code": "417",
+   "pdf_page": 11,
+   "current": -70185856586,
+   "prior": -49485560860
+  },
+  {
+   "statement": "BS",
+   "code": "418",
+   "pdf_page": 11,
+   "current": 1575367587172,
+   "prior": 2033289141535
+  },
+  {
+   "statement": "BS",
+   "code": "420",
+   "pdf_page": 11,
+   "current": 88263628887,
+   "prior": 87730484825
+  },
+  {
+   "statement": "BS",
+   "code": "421",
+   "pdf_page": 11,
+   "current": 14302416791936,
+   "prior": 11030528671431
+  },
+  {
+   "statement": "BS",
+   "code": "421a",
+   "pdf_page": 11,
+   "current": 7369582215178,
+   "prior": 5458228109134
+  },
+  {
+   "statement": "BS",
+   "code": "421b",
+   "pdf_page": 11,
+   "current": 6932834576758,
+   "prior": 5572300562297
+  },
+  {
+   "statement": "BS",
+   "code": "429",
+   "pdf_page": 11,
+   "current": 7265096802767,
+   "prior": 5933309621004
+  },
+  {
+   "statement": "BS",
+   "code": "430",
+   "pdf_page": 11,
+   "current": 2750000000,
+   "prior": 2750000000
+  },
+  {
+   "statement": "BS",
+   "code": "431",
+   "pdf_page": 11,
+   "current": 2750000000,
+   "prior": 2750000000
+  },
+  {
+   "statement": "BS",
+   "code": "440",
+   "pdf_page": 11,
+   "current": 88141991634625,
+   "prior": 71999995678620
+  },
+  {
+   "statement": "IS",
+   "code": "01",
+   "pdf_page": 12,
+   "current": 70207688944553,
+   "prior": 62962652134635
+  },
+  {
+   "statement": "IS",
+   "code": "02",
+   "pdf_page": 12,
+   "current": 94863843843,
+   "prior": 113857783268
+  },
+  {
+   "statement": "IS",
+   "code": "10",
+   "pdf_page": 12,
+   "current": 70112825100710,
+   "prior": 62848794351367
+  },
+  {
+   "statement": "IS",
+   "code": "11",
+   "pdf_page": 12,
+   "current": 44224295588297,
+   "prior": 39150445981451
+  },
+  {
+   "statement": "IS",
+   "code": "20",
+   "pdf_page": 12,
+   "current": 25888529512413,
+   "prior": 23698348369916
+  },
+  {
+   "statement": "IS",
+   "code": "21",
+   "pdf_page": 12,
+   "current": 2977156356773,
+   "prior": 1935749115305
+  },
+  {
+   "statement": "IS",
+   "code": "22",
+   "pdf_page": 12,
+   "current": 1672048701466,
+   "prior": 1811547381981
+  },
+  {
+   "statement": "IS",
+   "code": "23",
+   "pdf_page": 12,
+   "current": 809759601156,
+   "prior": 551639361786
+  },
+  {
+   "statement": "IS",
+   "code": "24",
+   "pdf_page": 12,
+   "current": 658024835314,
+   "prior": 392531256272
+  },
+  {
+   "statement": "IS",
+   "code": "25",
+   "pdf_page": 12,
+   "current": 7562660640454,
+   "prior": 6115961971783
+  },
+  {
+   "statement": "IS",
+   "code": "26",
+   "pdf_page": 12,
+   "current": 7337325397804,
+   "prior": 7074038614774
+  },
+  {
+   "statement": "IS",
+   "code": "30",
+   "pdf_page": 12,
+   "current": 12951675964776,
+   "prior": 11025080772955
+  },
+  {
+   "statement": "IS",
+   "code": "31",
+   "pdf_page": 12,
+   "current": 142892570480,
+   "prior": 175450599740
+  },
+  {
+   "statement": "IS",
+   "code": "32",
+   "pdf_page": 12,
+   "current": 50935701459,
+   "prior": 130864954876
+  },
+  {
+   "statement": "IS",
+   "code": "40",
+   "pdf_page": 12,
+   "current": 91956869021,
+   "prior": 44585644864
+  },
+  {
+   "statement": "IS",
+   "code": "50",
+   "pdf_page": 12,
+   "current": 13043632833797,
+   "prior": 11069666417819
+  },
+  {
+   "statement": "IS",
+   "code": "51",
+   "pdf_page": 12,
+   "current": 1916998192442,
+   "prior": 1922927614658
+  },
+  {
+   "statement": "IS",
+   "code": "52",
+   "pdf_page": 12,
+   "current": -105704809379,
+   "prior": -280683727283
+  },
+  {
+   "statement": "IS",
+   "code": "60",
+   "pdf_page": 12,
+   "current": 11232339450734,
+   "prior": 9427422530444
+  },
+  {
+   "statement": "IS",
+   "code": "61",
+   "pdf_page": 12,
+   "current": 9376127629501,
+   "prior": 7856767812178
+  },
+  {
+   "statement": "IS",
+   "code": "62",
+   "pdf_page": 12,
+   "current": 1856211821233,
+   "prior": 1570654718266
+  },
+  {
+   "statement": "IS",
+   "code": "70",
+   "pdf_page": 12,
+   "current": 5216,
+   "prior": 4292
+  },
+  {
+   "statement": "IS",
+   "code": "71",
+   "pdf_page": 12,
+   "current": 5216,
+   "prior": 4292
+  },
+  {
+   "statement": "CF",
+   "code": "01",
+   "pdf_page": 13,
+   "current": 13043632833797,
+   "prior": 11069666417819
+  },
+  {
+   "statement": "CF",
+   "code": "02",
+   "pdf_page": 13,
+   "current": 2914178360732,
+   "prior": 2535298475665
+  },
+  {
+   "statement": "CF",
+   "code": "03",
+   "pdf_page": 13,
+   "current": 651406282654,
+   "prior": 1148951390915
+  },
+  {
+   "statement": "CF",
+   "code": "04",
+   "pdf_page": 13,
+   "current": -27776460391,
+   "prior": 46311803197
+  },
+  {
+   "statement": "CF",
+   "code": "05",
+   "pdf_page": 13,
+   "current": -2575840046010,
+   "prior": -1725022480893
+  },
+  {
+   "statement": "CF",
+   "code": "06",
+   "pdf_page": 13,
+   "current": 809759601156,
+   "prior": 551639361786
+  },
+  {
+   "statement": "CF",
+   "code": "08",
+   "pdf_page": 13,
+   "current": 14815360571938,
+   "prior": 13626844968489
+  },
+  {
+   "statement": "CF",
+   "code": "09",
+   "pdf_page": 13,
+   "current": -2874821969471,
+   "prior": -1913663012505
+  },
+  {
+   "statement": "CF",
+   "code": "10",
+   "pdf_page": 13,
+   "current": -335071616492,
+   "prior": -265267561842
+  },
+  {
+   "statement": "CF",
+   "code": "11",
+   "pdf_page": 13,
+   "current": 2556427255416,
+   "prior": 2875571263689
+  },
+  {
+   "statement": "CF",
+   "code": "12",
+   "pdf_page": 13,
+   "current": -595604484389,
+   "prior": -393964502357
+  },
+  {
+   "statement": "CF",
+   "code": "14",
+   "pdf_page": 13,
+   "current": -812474254533,
+   "prior": -607154747076
+  },
+  {
+   "statement": "CF",
+   "code": "15",
+   "pdf_page": 13,
+   "current": -2238070257305,
+   "prior": -1209921507569
+  },
+  {
+   "statement": "CF",
+   "code": "17",
+   "pdf_page": 13,
+   "current": -379701329253,
+   "prior": -408667711961
+  },
+  {
+   "statement": "CF",
+   "code": "20",
+   "pdf_page": 13,
+   "current": 10136043915911,
+   "prior": 11703777188868
+  },
+  {
+   "statement": "CF",
+   "code": "21",
+   "pdf_page": 13,
+   "current": -5097919349856,
+   "prior": -3275312325702
+  },
+  {
+   "statement": "CF",
+   "code": "22",
+   "pdf_page": 13,
+   "current": 7314216719,
+   "prior": 14227383215
+  },
+  {
+   "statement": "CF",
+   "code": "23",
+   "pdf_page": 13,
+   "current": -57012522823806,
+   "prior": -41956569113369
+  },
+  {
+   "statement": "CF",
+   "code": "24",
+   "pdf_page": 13,
+   "current": 49164792969282,
+   "prior": 36283758374630
+  },
+  {
+   "statement": "CF",
+   "code": "25",
+   "pdf_page": 13,
+   "current": -710700052777,
+   "prior": -1106193484800
+  },
+  {
+   "statement": "CF",
+   "code": "26",
+   "pdf_page": 13,
+   "current": 23532256656,
+   "prior": 48102486048
+  },
+  {
+   "statement": "CF",
+   "code": "27",
+   "pdf_page": 13,
+   "current": 2000759192153,
+   "prior": 1530174506877
+  },
+  {
+   "statement": "CF",
+   "code": "30",
+   "pdf_page": 13,
+   "current": -11624743591629,
+   "prior": -8461812173101
+  },
+  {
+   "statement": "CF",
+   "code": "31",
+   "pdf_page": 14,
+   "current": 1196235184778,
+   "prior": 163342989874
+  },
+  {
+   "statement": "CF",
+   "code": "33",
+   "pdf_page": 14,
+   "current": 43070812885074,
+   "prior": 30946282706201
+  },
+  {
+   "statement": "CF",
+   "code": "34",
+   "pdf_page": 14,
+   "current": -36890984827601,
+   "prior": -30013226682923
+  },
+  {
+   "statement": "CF",
+   "code": "35",
+   "pdf_page": 14,
+   "current": -986795056,
+   "prior": -2305346865
+  },
+  {
+   "statement": "CF",
+   "code": "36",
+   "pdf_page": 14,
+   "current": -4573753577663,
+   "prior": -3291859792121
+  },
+  {
+   "statement": "CF",
+   "code": "40",
+   "pdf_page": 14,
+   "current": 2801322869532,
+   "prior": -2197766125834
+  },
+  {
+   "statement": "CF",
+   "code": "50",
+   "pdf_page": 14,
+   "current": 1312623193814,
+   "prior": 1044198889933
+  },
+  {
+   "statement": "CF",
+   "code": "60",
+   "pdf_page": 14,
+   "current": 9315440438884,
+   "prior": 8279156683221
+  },
+  {
+   "statement": "CF",
+   "code": "61",
+   "pdf_page": 14,
+   "current": -105957902706,
+   "prior": -7915134270
+  },
+  {
+   "statement": "CF",
+   "code": "70",
+   "pdf_page": 14,
+   "current": 10522105729992,
+   "prior": 9315440438884
+  }
+ ]
+}

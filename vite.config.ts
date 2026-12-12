@@ -16,6 +16,6 @@ export default defineConfig({
     hmr: process.env.DISABLE_HMR !== 'true',
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'bench/**/*.test.ts'],
   },
 });
