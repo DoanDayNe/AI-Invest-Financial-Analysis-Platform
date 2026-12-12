@@ -44,22 +44,23 @@ npx tsx bench/extraction/summarize.ts                   # Markdown table of ever
 ```
 The harness calls `server/gemini.ts` directly, so it uses the same task settings, model order and fallback as the deployed app. `--self-check` repeats the app's re-read on a failed identity. `--model` overrides `GEMINI_MODEL`. `--dry-run` prints the prompt for each report without calling the API. The baseline prompt is frozen in `prompts/v0-main.ts` (main@9bac831).
 
-## Results (partial, 2026-12-11)
-Baseline prompt (`v0-main`), app model order (gemini-3.6-flash, thinking low, then gemini-4-hydrogen), app self-check on. 12 of the planned 18 runs finished before the free key hit its daily limit of 20 requests per model; HPG has 1 of 3 runs and VNM none yet. Raw scores: `results/v0-main.jsonl`.
+## Results (2026-12-11 to 12)
+Model order as in the app (gemini-3.6-flash, thinking low, falling back to gemini-4-hydrogen), app self-check on, free key. Raw scores: `results/*.jsonl`; regenerate the table with `npx tsx bench/extraction/summarize.ts`.
 
-| Report | Runs | Cells scored | Correct after self-check | First reading correct | Runs where every check passed |
-|---|---|---|---|---|---|
-| DGC | 3 | 684 | 684 (100%) | 684 (100%) | 3/3 |
-| FPT | 3 | 834 | 834 (100%) | 834 (100%) | 3/3 |
-| GAS | 3 | 744 | 744 (100%) | 743 (99.87%) | 3/3 |
-| HPG | 1 | 258 | 258 (100%) | 258 (100%) | 1/1 |
-| MWG | 2 | 460 | 458 (99.57%) | 419 (91.09%) | 0/2 |
-| **Total** | **12** | **2,980** | **2,978 (99.93%)** | **2,938 (98.59%)** | 10/12 |
+| Prompt | Runs | Cells scored | Correct on first reading | Correct after self-check | Runs with no wrong cell (first reading) | Silent errors |
+|---|---|---|---|---|---|---|
+| v0-main (prompt on main) | 18 (6 reports x 3) | 4,518 | 4,475 (99.05%) | **4,515 (99.93%)** | 15/18 | 0 |
+| v1-context (PR #13, company + industry context, dash rule) | 6 (6 reports x 1) | 1,506 | 1,506 (100%) | **1,506 (100%)** | 6/6 | 0 |
 
-What happened in the runs that were not perfect:
-- **GAS run 0:** the first reading had one wrong cell, an identity check failed, the app's re-read returned a clean copy. This is the self-check doing its job.
-- **MWG run 0:** gemini-3.6-flash was rate-limited, so the fallback model read first and returned BS lines without their prior-year amount (40 cells missing). The re-read recovered all but two cells: BS 417 has a dash this year and 2,458,384,629 last year, and the model shifted the prior-year amount into the current column. BS-410 flagged it.
-- **MWG, both runs:** 12 identity checks fail even on the perfect run 1. These are false alarms from MWG's sign convention (expenses in parentheses) and CF 28, not reading errors.
-- **No silent errors:** in 12 runs, no wrong cell got past every identity check.
+v1 has one run per report so far (free-key limit of 20 requests per model per day, shared with the prompt thread); runs 2 and 3 are scheduled. One clean run per report is not yet enough to say v1 is better than v0, because v0 was also clean on 15 of 18 runs.
 
-Caveats: 12 runs on 5 reports is a small sample; latency on the free key was 31 to 245 s per report. Do not quote a general accuracy figure until all 18 runs (and the context-aware prompt) are in.
+Per report, v0-main after self-check: DGC, FPT, GAS, HPG and VNM 100% on all 3 runs; MWG 99.57% (687/690).
+
+The three v0 cells that stayed wrong after self-check, all MWG:
+- **Run 0, BS 417:** this year is a dash, last year is 2,458,384,629. The model moved last year's amount into this year's column. This led to the dash rule in v1 (PR #13).
+- **Run 2, BS 242 current:** amount left out (BS 240 does not add up, so the check flags it).
+- On the first reading, GAS run 0 had one wrong cell and MWG run 0 (read by the fallback model after a rate limit) left out 40 prior-year cells. In both cases an identity check failed and the self-check re-read fixed them.
+
+**Engine false alarms (not reading errors):** in every MWG and VNM run, identity checks fail even when all 1,506 cells are correct. Causes: MWG prints expenses in parentheses and uses CF 28; VNM prints duplicate CF codes 02/05 and uses CF 62. These false alarms also trigger an unneeded self-check re-read, which spends one extra request each time. Fixing the engine is the next PR.
+
+Latency: median 45 s per report (range 31 to 245 s) on the free key.
