@@ -11,15 +11,15 @@ export interface Step {
 /** Four-step progress bar for the analysis flow: upload → verify → results (code) → AI commentary. */
 export default function Stepper({ steps, onSelect }: { steps: Step[]; onSelect?: (index: number) => void }) {
   return (
-    <ol aria-label="Các bước phân tích" className="flex flex-wrap gap-2 mb-6 text-sm">
+    <ol aria-label="Các bước phân tích" className="flex flex-wrap gap-1 text-xs">
       {steps.map((s, i) => {
-        const base = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors';
+        const base = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium transition-colors';
         const tone =
           s.status === 'current'
-            ? 'bg-indigo-700 text-white'
+            ? 'bg-slate-100 text-slate-900 font-semibold'
             : s.status === 'done'
-              ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-              : 'bg-slate-100 text-slate-500';
+              ? 'text-slate-600 hover:bg-slate-50'
+              : 'text-slate-400';
         const content = (
           <>
             {s.status === 'done' ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <span aria-hidden="true">{i + 1}</span>}

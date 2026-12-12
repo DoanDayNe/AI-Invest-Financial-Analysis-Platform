@@ -38,7 +38,7 @@ type AppState = 'upload' | 'verification' | 'result';
 type TabKey = string;
 type ResultTab = 'overview' | 'ratios' | 'scores' | 'industry' | 'notes';
 
-const TAB_ON = 'bg-indigo-50/50 text-indigo-700 border-indigo-600';
+const TAB_ON = 'bg-brand-50/50 text-brand-700 border-brand-600';
 const TAB_OFF = 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900';
 const tabClass = (on: boolean) => `px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${on ? TAB_ON : TAB_OFF}`;
 
@@ -193,7 +193,7 @@ export default function FinancialAnalysis() {
     <div className="flex gap-2">
       {(['investment', 'credit'] as Lens[]).map((l) => (
         <button key={l} type="button" onClick={() => setCtx((c) => ({ ...c, lens: l }))}
-          className={`px-3 py-1.5 rounded-lg text-sm border ${ctx.lens === l ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>
+          className={`px-3 py-1.5 rounded-lg text-sm border ${ctx.lens === l ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>
           {LENS_LABEL[l]}
         </button>
       ))}
@@ -537,9 +537,9 @@ export default function FinancialAnalysis() {
   const stepIndex = appState === 'upload' ? 0 : appState === 'verification' ? 1 : result ? 3 : 2;
   const steps: Step[] = [
     { label: 'Tải BCTC', status: stepIndex > 0 ? 'done' : 'current' },
-    { label: 'Kiểm chứng số liệu', status: stepIndex > 1 ? 'done' : stepIndex === 1 ? 'current' : 'todo' },
-    { label: 'Kết quả (code)', status: stepIndex > 2 ? 'done' : stepIndex === 2 ? 'current' : 'todo' },
-    { label: 'Nhận định AI', status: stepIndex === 3 ? 'current' : 'todo', hint: 'tùy chọn' },
+    { label: 'Kiểm chứng', status: stepIndex > 1 ? 'done' : stepIndex === 1 ? 'current' : 'todo' },
+    { label: 'Kết quả', status: stepIndex > 2 ? 'done' : stepIndex === 2 ? 'current' : 'todo' },
+    { label: 'Nhận định AI', status: stepIndex === 3 ? 'current' : 'todo' },
   ];
   // Going back keeps the extracted data; only "Chọn file khác" clears it.
   const goToStep = (i: number) => {
@@ -549,16 +549,44 @@ export default function FinancialAnalysis() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="mb-8">
-        <h2 className="text-3xl font-bold text-slate-900 mb-3">Phân tích Báo cáo Tài chính</h2>
-        <p className="text-slate-600 leading-relaxed">
-          AI chỉ đọc số liệu và viết nhận định. Mọi chỉ số tài chính và bước kiểm tra đẳng thức kế toán đều được tính bằng code theo Mã số VAS, nên bạn có thể kiểm chứng từng con số.
-        </p>
+    <div>
+      {/* App top bar: where am I, which step, is the data sound, export */}
+      <div className="sticky top-0 z-20 bg-white border-b border-slate-200 px-7 min-h-14 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2">
+        <div className="flex items-center gap-2 text-sm text-slate-500 min-w-0">
+          <span>Phân tích BCTC</span>
+          {extractedData && (
+            <>
+              <span aria-hidden="true">/</span>
+              <span className="text-slate-900 font-medium truncate max-w-[14rem]">{ctx.ticker || extractedData.companyName || 'Doanh nghiệp'}</span>
+            </>
+          )}
+        </div>
+        <Stepper steps={steps} onSelect={goToStep} />
+        <div className="flex items-center gap-3">
+          {extractedData && (
+            failedChecks.length ? (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-red-700"><span aria-hidden="true" className="w-2 h-2 rounded-full bg-red-500" />{failedChecks.length} đẳng thức lệch</span>
+            ) : (
+              <span title="Kiểm tra đẳng thức kế toán chạy lại sau mỗi lần sửa số; chi tiết chỉ hiện khi có dòng lệch." className="flex items-center gap-1.5 text-xs font-medium text-emerald-700"><span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500" />{checkSummary.pass}/{checkSummary.run} kiểm tra đạt</span>
+            )
+          )}
+          {extractedData && (
+            <button onClick={exportToExcel} className="h-9 px-3 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg text-sm font-medium text-slate-700 flex items-center gap-2">
+              <Download className="w-4 h-4" /> Xuất Excel
+            </button>
+          )}
+        </div>
       </div>
 
-      <Stepper steps={steps} onSelect={goToStep} />
+      <div className="max-w-[1320px] mx-auto px-7 py-6">
+      {appState === 'upload' && (
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">Phân tích Báo cáo Tài chính</h1>
+          <p className="text-slate-600 leading-relaxed max-w-3xl">
+            AI chỉ đọc số liệu và viết nhận định. Mọi chỉ số tài chính và bước kiểm tra đẳng thức kế toán đều được tính bằng code theo Mã số VAS, nên bạn có thể kiểm chứng từng con số.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl border border-red-100 flex items-start gap-3">
@@ -582,7 +610,7 @@ export default function FinancialAnalysis() {
               <div className="flex flex-col items-center justify-center pt-5 pb-6 pointer-events-none">
                 <UploadCloud className="w-12 h-12 text-slate-400 mb-4" />
                 <p className="mb-2 text-sm text-slate-600">
-                  <span className="font-semibold text-indigo-600">Nhấn để tải lên</span> hoặc kéo thả file vào đây
+                  <span className="font-semibold text-brand-600">Nhấn để tải lên</span> hoặc kéo thả file vào đây
                 </p>
                 <p className="text-xs text-slate-500">Hỗ trợ định dạng PDF, Hình ảnh (PNG, JPG)</p>
               </div>
@@ -607,10 +635,10 @@ export default function FinancialAnalysis() {
           </div>
 
           {file && (
-            <div className="mt-6 flex items-center justify-between p-4 bg-indigo-50/50 rounded-xl border border-indigo-100">
+            <div className="mt-6 flex items-center justify-between p-4 bg-brand-50/50 rounded-xl border border-brand-100">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-white rounded-lg border border-indigo-100 flex items-center justify-center shrink-0">
-                  <FileText className="w-6 h-6 text-indigo-600" />
+                <div className="w-12 h-12 bg-white rounded-lg border border-brand-100 flex items-center justify-center shrink-0">
+                  <FileText className="w-6 h-6 text-brand-600" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-slate-900 line-clamp-1">{file.name}</p>
@@ -620,7 +648,7 @@ export default function FinancialAnalysis() {
               <button
                 onClick={() => handleExtractData()}
                 disabled={isProcessing}
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
+                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
               >
                 {isProcessing ? (
                   <><Loader2 className="w-5 h-5 animate-spin" /> Đang bóc tách...</>
@@ -642,23 +670,16 @@ export default function FinancialAnalysis() {
                 <Edit3 className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-slate-900">Kiểm chứng Bảng biểu: {extractedData.companyName || 'Không rõ tên công ty'}</h3>
-                <p className="text-sm text-slate-500">Hệ thống đã tự động bôi đậm các đề mục lớn. Bạn có thể tự do sửa dữ liệu từng ô.</p>
+                <h3 className="text-xl font-bold text-slate-900">Rà lại số AI đã đọc: {extractedData.companyName || 'Không rõ tên công ty'}</h3>
+                <p className="text-sm text-slate-500">Sửa trực tiếp ô nào sai; kiểm tra kế toán chạy lại sau mỗi lần sửa. Chưa có chỉ số nào được tính ở bước này.</p>
               </div>
             </div>
-            
-            <button 
-              onClick={exportToExcel}
-              className="px-4 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium rounded-lg transition-colors flex items-center gap-2 border border-emerald-200"
-            >
-              <Download className="w-4 h-4" /> Xuất File Excel
-            </button>
           </div>
 
 
           {/* Company context, confirmed by the user before the analysis prompt is built */}
-          <div className="mb-6 p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 text-sm">
-            <p className="font-semibold text-indigo-900 mb-3">Hồ sơ doanh nghiệp gửi kèm câu lệnh AI (hãy kiểm tra trước khi phân tích)</p>
+          <div className="mb-6 p-4 rounded-xl border border-brand-200 bg-brand-50/40 text-sm">
+            <p className="font-semibold text-brand-900 mb-3">Hồ sơ doanh nghiệp gửi kèm câu lệnh AI (hãy kiểm tra trước khi phân tích)</p>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <label className="flex flex-col gap-1 md:col-span-2">
                 <span className="text-slate-600">Tên doanh nghiệp</span>
@@ -694,10 +715,12 @@ export default function FinancialAnalysis() {
           </div>
 
           {/* Accounting identity summary (computed in code) */}
-          <div className={`mb-6 p-4 rounded-xl border flex items-start gap-3 ${failedChecks.length ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`}>
-            {failedChecks.length ? <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" /> : <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
+          {/* Checks always run; when every identity holds, only the badge in the top bar shows. */}
+          {(failedChecks.length > 0 || statements.warnings.length > 0 || extractionNote) && (
+          <div className={`mb-6 p-4 rounded-xl border flex items-start gap-3 ${failedChecks.length ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+            {failedChecks.length ? <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" /> : <ShieldCheck className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />}
             <div className="flex-1 text-sm">
-              <p className={`font-semibold ${failedChecks.length ? 'text-red-800' : 'text-emerald-800'}`}>
+              <p className={`font-semibold ${failedChecks.length ? 'text-red-800' : 'text-amber-800'}`}>
                 Kiểm tra đẳng thức kế toán: {checkSummary.pass}/{checkSummary.run} khớp
                 {checkSummary.skipped > 0 && <span className="font-normal text-slate-500"> · {checkSummary.skipped} bỏ qua do thiếu dòng</span>}
               </p>
@@ -712,9 +735,7 @@ export default function FinancialAnalysis() {
                   ))}
                   {failedChecks.length > 4 && <li>… và {failedChecks.length - 4} lỗi khác (xem tab Kiểm tra kế toán)</li>}
                 </ul>
-              ) : (
-                <p className="mt-1 text-emerald-700">Các dòng tổng khớp với các dòng thành phần. Dòng nào lệch sẽ được tô đỏ trong bảng.</p>
-              )}
+              ) : null}
               {statements.warnings.length > 0 && (
                 <ul className="mt-2 text-amber-700 list-disc pl-5">
                   {statements.warnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -722,6 +743,7 @@ export default function FinancialAnalysis() {
               )}
             </div>
           </div>
+          )}
 
           <div className="space-y-6">
             {/* Tabs */}
@@ -732,7 +754,7 @@ export default function FinancialAnalysis() {
                   onClick={() => setActiveTab(`sheet-${idx}`)}
                   className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 ${
                     activeTab === `sheet-${idx}`
-                      ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' 
+                      ? 'bg-brand-50/50 text-brand-700 border-brand-600' 
                       : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
@@ -743,7 +765,7 @@ export default function FinancialAnalysis() {
                 <button
                   onClick={() => setActiveTab('flags')}
                   className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                    activeTab === 'flags' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                    activeTab === 'flags' ? 'bg-brand-50/50 text-brand-700 border-brand-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   <Flag className="w-4 h-4" /> Dữ kiện thuyết minh (AI)
@@ -752,7 +774,7 @@ export default function FinancialAnalysis() {
               <button
                 onClick={() => setActiveTab('checks')}
                 className={`px-4 py-2.5 rounded-t-lg font-medium whitespace-nowrap transition-colors border-b-2 flex items-center gap-2 ${
-                  activeTab === 'checks' ? 'bg-indigo-50/50 text-indigo-700 border-indigo-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
+                  activeTab === 'checks' ? 'bg-brand-50/50 text-brand-700 border-brand-600' : 'text-slate-600 border-transparent hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" /> Kiểm tra kế toán
@@ -868,12 +890,12 @@ export default function FinancialAnalysis() {
               <div className="overflow-x-auto border border-slate-200 rounded-xl bg-slate-50 p-1 animate-in fade-in">
                 <div className="bg-white rounded-lg p-4">
                   <div className="flex items-center gap-2 mb-4">
-                    <FileSpreadsheet className="w-5 h-5 text-indigo-500" />
+                    <FileSpreadsheet className="w-5 h-5 text-brand-500" />
                     <input 
                       type="text"
                       value={sheet.sheetName}
                       onChange={(e) => updateSheetName(sheetIdx, e.target.value)}
-                      className="font-bold text-slate-800 text-lg flex-1 bg-transparent border-b border-transparent focus:border-indigo-300 outline-none px-1"
+                      className="font-bold text-slate-800 text-lg flex-1 bg-transparent border-b border-transparent focus:border-brand-300 outline-none px-1"
                     />
                   </div>
                   
@@ -888,7 +910,7 @@ export default function FinancialAnalysis() {
                                 type="text"
                                 value={header}
                                 onChange={(e) => updateHeader(sheetIdx, colIdx, e.target.value)}
-                                className="w-full bg-transparent px-4 py-3 outline-none font-semibold uppercase focus:bg-indigo-50 transition-colors"
+                                className="w-full bg-transparent px-4 py-3 outline-none font-semibold uppercase focus:bg-brand-50 transition-colors"
                               />
                             </th>
                           ))}
@@ -904,7 +926,7 @@ export default function FinancialAnalysis() {
                                 type="text"
                                 value={row.code ?? ''}
                                 onChange={(e) => updateCode(sheetIdx, rowIdx, e.target.value)}
-                                className={`w-20 bg-transparent px-3 py-2.5 outline-none focus:bg-indigo-50 font-mono text-xs ${failed ? 'text-red-700 font-semibold' : 'text-slate-500'}`}
+                                className={`w-20 bg-transparent px-3 py-2.5 outline-none focus:bg-brand-50 font-mono text-xs ${failed ? 'text-red-700 font-semibold' : 'text-slate-500'}`}
                               />
                             </td>
                             {row.cells.map((cell, colIdx) => (
@@ -913,7 +935,7 @@ export default function FinancialAnalysis() {
                                   type="text"
                                   value={cell}
                                   onChange={(e) => updateCell(sheetIdx, rowIdx, colIdx, e.target.value)}
-                                  className={`w-full bg-transparent py-2.5 outline-none focus:bg-indigo-50 transition-colors ${
+                                  className={`w-full bg-transparent py-2.5 outline-none focus:bg-brand-50 transition-colors ${
                                     colIdx === 0 && row.indentLevel === 0 
                                       ? 'font-bold text-slate-900 text-[15px]' 
                                       : colIdx === 0 && row.indentLevel === 1
@@ -944,7 +966,7 @@ export default function FinancialAnalysis() {
                 placeholder="VD: Nhờ AI đọc thêm cột Dòng tiền bị thiếu..." 
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
-                className="flex-1 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                className="flex-1 border border-slate-300 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white"
               />
               <button 
                 onClick={() => handleExtractData(feedback)}
@@ -967,7 +989,7 @@ export default function FinancialAnalysis() {
             <button
               onClick={() => { setResultTab('overview'); setAppState('result'); }}
               disabled={isProcessing}
-              className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="px-8 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
             >
               Tính chỉ số →
             </button>
@@ -1023,7 +1045,7 @@ export default function FinancialAnalysis() {
                     {ratios.map((r, i) => (
                       <tr key={r.id} className="border-b border-slate-100 last:border-0">
                         <td className="px-4 py-2.5">
-                          {(i === 0 || ratios[i - 1].group !== r.group) && <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide mb-0.5">{r.group}</span>}
+                          {(i === 0 || ratios[i - 1].group !== r.group) && <span className="block text-xs font-semibold text-brand-600 uppercase tracking-wide mb-0.5">{r.group}</span>}
                           <span className="font-medium text-slate-900">{r.name}</span>
                         </td>
                         <td className="px-4 py-2.5 text-xs text-slate-500">{r.formula}</td>
@@ -1051,7 +1073,7 @@ export default function FinancialAnalysis() {
                   <div key={sc.id} className="border border-slate-100 rounded-lg p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
-                        <span className="block text-xs font-semibold text-indigo-600 uppercase tracking-wide">{sc.group}</span>
+                        <span className="block text-xs font-semibold text-brand-600 uppercase tracking-wide">{sc.group}</span>
                         <span className="font-semibold text-slate-900">{sc.name}</span>
                       </div>
                       <div className="flex items-center gap-3">
@@ -1096,7 +1118,7 @@ export default function FinancialAnalysis() {
                     </select>
                   </div>
                   <p className="text-xs text-slate-600">
-                    Nguồn: <a href={NSO.source.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{NSO.source.title}</a> (xuất bản {NSO.source.published}, số liệu năm {NSO.source.dataYear}, lấy ngày {NSO.source.retrievedAt}). Chỉ số của DN ở bảng này tính theo đúng định nghĩa của nguồn: lợi nhuận <b>trước thuế</b>, số dư bình quân. Tổng thể là toàn bộ DN đang hoạt động (phần lớn là DN nhỏ, không niêm yết), ngành chia rộng (điện và khí đốt chung một nhóm), nên đây là mốc nền, không phải nhóm so sánh trực tiếp.
+                    Nguồn: <a href={NSO.source.url} target="_blank" rel="noreferrer" className="text-brand-600 underline">{NSO.source.title}</a> (xuất bản {NSO.source.published}, số liệu năm {NSO.source.dataYear}, lấy ngày {NSO.source.retrievedAt}). Chỉ số của DN ở bảng này tính theo đúng định nghĩa của nguồn: lợi nhuận <b>trước thuế</b>, số dư bình quân. Tổng thể là toàn bộ DN đang hoạt động (phần lớn là DN nhỏ, không niêm yết), ngành chia rộng (điện và khí đốt chung một nhóm), nên đây là mốc nền, không phải nhóm so sánh trực tiếp.
                   </p>
                   <table className="w-full text-sm text-slate-700">
                     <thead className="text-xs bg-slate-100">
@@ -1125,7 +1147,7 @@ export default function FinancialAnalysis() {
                     </tbody>
                   </table>
                 </div>
-                <div className="border border-indigo-100 bg-indigo-50/40 rounded-lg p-3 space-y-2">
+                <div className="border border-brand-100 bg-brand-50/40 rounded-lg p-3 space-y-2">
                   <p className="text-sm font-semibold text-slate-800">Lưu doanh nghiệp này vào bộ so sánh ngành</p>
                   <p className="text-xs text-slate-500">Trung vị ngành được app tự tính từ các DN đã lưu cùng tên ngành (tối thiểu {MIN_PEERS} DN), bằng đúng công thức của app. Chỉ lưu được khi mọi đẳng thức kế toán khớp. Nên dùng BCTC năm đã kiểm toán.</p>
                   <div className="flex flex-wrap gap-2 text-sm">
@@ -1133,7 +1155,7 @@ export default function FinancialAnalysis() {
                     <input placeholder="Ngành (ICB), ví dụ Phân phối khí đốt" list="peer-industries" value={peerForm.industry} onChange={(e) => setPeerForm({ ...peerForm, industry: e.target.value })} className="w-64 border border-slate-300 rounded-md px-2 py-1" />
                     <datalist id="peer-industries">{peerIndustries.map((x) => <option key={x} value={x} />)}</datalist>
                     <input placeholder="Báo cáo, ví dụ BCTC hợp nhất kiểm toán 2025" value={peerForm.reportNote} onChange={(e) => setPeerForm({ ...peerForm, reportNote: e.target.value })} className="w-72 border border-slate-300 rounded-md px-2 py-1" />
-                    <button onClick={savePeer} disabled={failedChecks.length > 0 || !peerForm.ticker.trim() || !peerForm.industry.trim()} className="px-3 py-1.5 rounded-md bg-indigo-600 text-white disabled:opacity-40">Lưu DN</button>
+                    <button onClick={savePeer} disabled={failedChecks.length > 0 || !peerForm.ticker.trim() || !peerForm.industry.trim()} className="px-3 py-1.5 rounded-md bg-brand-600 text-white disabled:opacity-40">Lưu DN</button>
                     {localPeers.length > 0 && (
                       <button onClick={() => saveAs(new Blob([JSON.stringify(localPeers, null, 2)], { type: 'application/json' }), 'peer-snapshots.json')} className="px-3 py-1.5 rounded-md border border-slate-300">Xuất JSON ({localPeers.length} DN)</button>
                     )}
@@ -1152,7 +1174,7 @@ export default function FinancialAnalysis() {
                     </select>
                     {selectedBenchmark && (
                       <p className="text-xs text-slate-600">
-                        Nguồn: <a href={selectedBenchmark.url} target="_blank" rel="noreferrer" className="text-indigo-600 underline">{selectedBenchmark.sourceName}</a>, lấy ngày {selectedBenchmark.retrievedAt}, kỳ {selectedBenchmark.period}. Kỳ báo cáo của DN: {ratios[0]?.values[0]?.periodLabel}.
+                        Nguồn: <a href={selectedBenchmark.url} target="_blank" rel="noreferrer" className="text-brand-600 underline">{selectedBenchmark.sourceName}</a>, lấy ngày {selectedBenchmark.retrievedAt}, kỳ {selectedBenchmark.period}. Kỳ báo cáo của DN: {ratios[0]?.values[0]?.periodLabel}.
                         {selectedBenchmark.definitionNote ? ` Định nghĩa của nguồn: ${selectedBenchmark.definitionNote}` : ''}
                       </p>
                     )}
@@ -1220,7 +1242,7 @@ export default function FinancialAnalysis() {
                   </div>
                   {benchmarkErrors.length > 0 && <ul className="text-xs text-red-600 mt-2 list-disc pl-5">{benchmarkErrors.map((e) => <li key={e}>{e}</li>)}</ul>}
                   <div className="flex gap-2 mt-3">
-                    <button onClick={saveBenchmark} className="px-3 py-1.5 text-sm rounded-md bg-indigo-600 text-white">Lưu bộ số</button>
+                    <button onClick={saveBenchmark} className="px-3 py-1.5 text-sm rounded-md bg-brand-600 text-white">Lưu bộ số</button>
                     {localBenchmarks.length > 0 && (
                       <button
                         onClick={() => saveAs(new Blob([JSON.stringify(localBenchmarks, null, 2)], { type: 'application/json' }), 'industry-benchmarks.json')}
@@ -1241,7 +1263,7 @@ export default function FinancialAnalysis() {
           {(chartData.revenueProfit.length > 0 || chartData.assets.length > 0 || chartData.cashFlow.length > 0) && (
             <div className="mb-8 space-y-6">
               <div className="flex items-center gap-2 mb-4">
-                <BarChart3 className="w-6 h-6 text-indigo-600" />
+                <BarChart3 className="w-6 h-6 text-brand-600" />
                 <h3 className="text-xl font-bold text-slate-900">Trực quan hóa Dữ liệu Cốt lõi</h3>
               </div>
               
@@ -1329,8 +1351,8 @@ export default function FinancialAnalysis() {
 
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mb-8">
             <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-              <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center shrink-0">
-                <Calculator className="w-6 h-6 text-indigo-600" />
+              <div className="w-10 h-10 bg-brand-100 rounded-full flex items-center justify-center shrink-0">
+                <Calculator className="w-6 h-6 text-brand-600" />
               </div>
               <div>
                 <h3 className="text-xl font-bold text-slate-900">Nhận định tự động</h3>
@@ -1392,11 +1414,11 @@ export default function FinancialAnalysis() {
                   )}
                 </div>
               </div>
-              <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-indigo-600 hover:prose-a:text-indigo-700 prose-li:marker:text-indigo-500">
+              <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-brand-600 hover:prose-a:text-brand-700 prose-li:marker:text-brand-500">
                 <Markdown
                   components={{
-                    h2: ({node, ...props}) => <h2 className="text-2xl font-bold text-indigo-900 mt-8 mb-4 border-b pb-2 border-indigo-100" {...props} />,
-                    h3: ({node, ...props}) => <h3 className="text-xl font-bold text-indigo-900 mt-8 mb-4 border-b pb-2 border-indigo-100" {...props} />,
+                    h2: ({node, ...props}) => <h2 className="text-2xl font-bold text-brand-900 mt-8 mb-4 border-b pb-2 border-brand-100" {...props} />,
+                    h3: ({node, ...props}) => <h3 className="text-xl font-bold text-brand-900 mt-8 mb-4 border-b pb-2 border-brand-100" {...props} />,
                     p: ({node, ...props}) => <p className="mb-4 text-slate-700 leading-relaxed" {...props} />,
                     ul: ({node, ...props}) => <ul className="list-disc pl-6 mb-4 space-y-2 text-slate-700" {...props} />,
                     li: ({node, ...props}) => <li className="pl-1" {...props} />,
@@ -1418,6 +1440,7 @@ export default function FinancialAnalysis() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }
