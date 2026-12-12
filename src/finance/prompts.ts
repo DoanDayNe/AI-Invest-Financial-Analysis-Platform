@@ -277,6 +277,7 @@ Trình bày theo đúng 7 mục sau, mỗi mục 2-5 gạch đầu dòng:
 QUY TẮC:
 - Mỗi gạch đầu dòng ghi số thuyết minh và số trang của FILE PDF (đếm từ 1, không phải số trang in ở chân trang) làm nguồn, ví dụ "(TM 15, tr. PDF 42)".
 - Mỗi con số phải lấy từ đúng câu hoặc dòng mô tả nó. Một đoạn thuyết minh thường có nhiều số liền nhau cho các nội dung khác nhau (ví dụ tài sản thế chấp và tài sản tạm tăng giá chưa quyết toán): không ghép số của câu này cho nội dung của câu khác. Không chắc thì không ghi số.
+- Với tài sản thế chấp, bảo lãnh, nợ xấu và tiền gửi bị phong tỏa: trích NGUYÊN VĂN câu gốc chứa số trong ngoặc kép, đủ mọi chữ số, rồi mới diễn giải.
 - Chép số liệu đúng như in trên thuyết minh, kèm đơn vị; KHÔNG tự cộng, trừ hay tính tỷ lệ (hệ thống tính bằng code).
 - In đậm các dấu hiệu rủi ro (red flag). Với đặc điểm vốn bình thường của ngành (xem ĐẶC THÙ NGÀNH), không gọi là rủi ro trừ khi thuyết minh cho thấy bất thường.
 - Mục nào không có thông tin, ghi "Không thấy thông tin trong tài liệu". Tuyệt đối không suy đoán, không bổ sung kiến thức bên ngoài về doanh nghiệp.`;
@@ -425,6 +426,20 @@ Mỗi rủi ro kèm một biện pháp định tính (ví dụ cam kết duy tr�
 Ví dụ: thông tin CIC, phương án sử dụng vốn, kế hoạch trả nợ, hồ sơ tài sản bảo đảm, BCTC quý gần nhất.`,
 };
 
+const NOTES_HEADING = '[TÓM TẮT THUYẾT MINH DO AI ĐỌC';
+const TASK_HEADING = '[NHIỆM VỤ]';
+
+/**
+ * Splits an analysis prompt into the part whose numbers come from code and the AI-written notes
+ * summary, so commentaryCheck.ts can count numbers copied from the notes as unverified.
+ */
+export function splitPromptSources(prompt: string): { verified: string; unverified: string } {
+  const a = prompt.indexOf(NOTES_HEADING);
+  const b = prompt.indexOf(TASK_HEADING, a);
+  if (a < 0 || b < 0) return { verified: prompt, unverified: '' };
+  return { verified: prompt.slice(0, a) + prompt.slice(b), unverified: prompt.slice(a, b) };
+}
+
 export function buildAnalysisPrompt(input: AnalysisInput): string {
   const { ctx, fs, ratios, scores, checks, insights, nso, benchmark, redFlags, formatFlag, notesSummary } = input;
   const failed = checks.filter((c) => c.status === 'fail');
@@ -478,10 +493,10 @@ ${benchmark.label && benchRows.length ? `${benchmark.label}\n` + benchRows.map((
 [CỜ ĐỎ TỪ THUYẾT MINH (dữ kiện người dùng đã soát, tỷ lệ tính bằng code)]
 ${redFlags.length ? redFlags.map((f) => `- ${f.name}: ${formatFlag(f)} → ${f.label}${f.inconsistency ? ` (MÂU THUẪN: ${f.inconsistency})` : ''}${f.evidence.length ? ` Nguồn: ${f.evidence.join('; ')}` : ''}`).join('\n') : '- Chưa trích xuất được dữ kiện thuyết minh.'}
 
-[TÓM TẮT THUYẾT MINH DO AI ĐỌC (định tính, chưa kiểm chứng bằng code)]
+${NOTES_HEADING} (định tính, chưa kiểm chứng bằng code)]
 ${notesSummary?.trim() || 'Không có.'}
 
-[NHIỆM VỤ]
+${TASK_HEADING}
 ${LENS_TASK[ctx.lens]}
 
 [QUY TẮC BẮT BUỘC]

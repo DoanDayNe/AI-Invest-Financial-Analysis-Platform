@@ -43,4 +43,31 @@ ticker GAS, quoted from note 1 (PDF p. 14), with no context given.
 4. Outside threshold ("ngưỡng cam kết thông lệ 1,2-1,3 lần") -> rule 8: no thresholds or norms that
    are not in the data.
 
-Sample outputs: `samples/gas-2025/`.
+## Round 3, 2026-12-12: same model for both prompts (gemini-3.6-flash, no fallback)
+
+Numbers are now split three ways: **code** = matches a number the code computed or copied;
+**AI notes** = found only in the AI-written notes summary that is fed back into the prompt
+(copied faithfully, but the notes reader can misread the PDF); **untraceable** = matches nothing.
+
+| Lens | Prompt | Numbers checked | Code | AI notes | Untraceable | Sections | Words |
+|---|---|---|---|---|---|---|---|
+| Investment | legacy | 106 | 54 | 32 | **20** | 4/7 | 2,165 |
+| Investment | new | 81 | 72 | 9 | **0** | 7/7 | 1,142 |
+| Credit | legacy (no credit view; 2nd sample) | 75 | 46 | 24 | **5** | 2/7 | 1,953 |
+| Credit | new | 55 | 48 | 7 | **0** | 7/7 | 1,107 |
+
+Read by hand:
+- New prompt, both lenses: no untraceable number, no outside threshold, no buy/sell call, length
+  within the limit.
+- Legacy credit sample calls Altman/Beneish "reference only" and then "in the safe zone by
+  international norms" in the same sentence; legacy investment has 20 numbers with no source.
+- **Still wrong in the new credit view:** the AI notes summary gave the pledged tangible assets a
+  carrying amount of 38.080.007.714 VND (digits of the 38.080 bn cost of fully depreciated assets,
+  the line just above on PDF p. 36). The true figure is 33.400.501.839 VND, and the user-checked
+  footnote fact had the right quote. The analysis copied the notes summary. Rounds 1 and 3 show the
+  same failure mode: the notes reader mixes adjacent numbers in a dense paragraph.
+  Fix in this change: the notes prompt now requires a verbatim quote for pledged assets, guarantees,
+  bad debts and frozen deposits, and the result page counts numbers that come only from the AI notes
+  separately, telling the user to check them against the report. Not yet re-measured (quota).
+
+Sample outputs: `samples/gas-2025/` (`r3-*` = round 3).
