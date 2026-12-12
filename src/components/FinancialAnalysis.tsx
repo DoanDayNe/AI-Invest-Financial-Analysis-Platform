@@ -30,6 +30,7 @@ import Markdown from 'react-markdown';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import ExcelJS from 'exceljs';
 import Stepper, { type Step } from './ui/Stepper';
+import Overview from './result/Overview';
 import { saveAs } from 'file-saver';
 
 type AppState = 'upload' | 'verification' | 'result';
@@ -1000,17 +1001,34 @@ export default function FinancialAnalysis() {
       {/* STATE 3: ANALYSIS RESULT */}
       {appState === 'result' && extractedData && (
         <div className="animate-in fade-in slide-in-from-bottom-4">
-          <div className="flex items-center justify-between mb-6">
-            <button 
-              onClick={() => setAppState('verification')}
-              className="px-4 py-2 text-slate-600 hover:bg-slate-100 font-medium rounded-lg transition-colors flex items-center gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" /> Quay lại kiểm chứng số liệu
-            </button>
+          {/* Company header: identity, report scope and the reading lens */}
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">{ctx.ticker || ctx.companyName || statements.companyName || 'Doanh nghiệp'}</h1>
+                {ctx.ticker && <span className="text-[15px] text-slate-700 truncate">{ctx.companyName || statements.companyName}</span>}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                {getIndustry(ctx.industry).label} · BCTC {SCOPE_LABEL[ctx.reportScope]} · đơn vị báo cáo: {statements.unitLabel}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={() => setAppState('verification')} className="text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                <ArrowLeft className="w-4 h-4" /> Sửa số liệu
+              </button>
+              <div role="group" aria-label="Góc nhìn" className="flex bg-slate-100 p-[3px] rounded-lg">
+                {(['credit', 'investment'] as Lens[]).map((l) => (
+                  <button key={l} type="button" onClick={() => setCtx((c) => ({ ...c, lens: l }))} aria-pressed={ctx.lens === l}
+                    className={`h-8 px-3.5 rounded-md text-sm ${ctx.lens === l ? 'bg-white text-slate-900 font-semibold shadow-sm' : 'text-slate-600'}`}>
+                    {l === 'credit' ? 'Tín dụng' : 'Đầu tư'}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Step 3 tabs: everything here is computed in code from the verified figures */}
-          <div className="flex overflow-x-auto gap-2 pb-2 mb-6">
+          <div className="flex overflow-x-auto gap-2 mb-6 border-b border-slate-200">
             <button onClick={() => setResultTab('overview')} className={tabClass(resultTab === 'overview')}><BarChart3 className="w-4 h-4" /> Tổng quan</button>
             <button onClick={() => setResultTab('ratios')} className={tabClass(resultTab === 'ratios')}><Calculator className="w-4 h-4" /> Chỉ số tài chính</button>
             <button onClick={() => setResultTab('scores')} className={tabClass(resultTab === 'scores')}><ShieldAlert className="w-4 h-4" /> Tín dụng &amp; Forensic</button>
@@ -1259,12 +1277,13 @@ export default function FinancialAnalysis() {
           </div>
 
           {resultTab === 'overview' && (<>
-          {/* Biểu đồ rendering (Re-used - Tùy chọn nếu AI extract được) */}
+          <div className="mb-8"><Overview fs={statements} ratios={ratios} scores={scores} insights={insights} lens={ctx.lens} /></div>
+          {/* Detailed charts (cash flow, structure) */}
           {(chartData.revenueProfit.length > 0 || chartData.assets.length > 0 || chartData.cashFlow.length > 0) && (
             <div className="mb-8 space-y-6">
               <div className="flex items-center gap-2 mb-4">
                 <BarChart3 className="w-6 h-6 text-brand-600" />
-                <h3 className="text-xl font-bold text-slate-900">Trực quan hóa Dữ liệu Cốt lõi</h3>
+                <h3 className="text-sm font-semibold text-slate-900">Biểu đồ chi tiết</h3>
               </div>
               
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1280,8 +1299,8 @@ export default function FinancialAnalysis() {
                           <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={10} />
                           <Tooltip cursor={{fill: '#f8fafc'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                           <Legend iconType="circle" wrapperStyle={{fontSize: '12px', paddingTop: '20px'}} />
-                          <Bar yAxisId="left" dataKey="revenue" name="Doanh thu" fill="#4f46e5" radius={[4, 4, 0, 0]} maxBarSize={50} />
-                          <Bar yAxisId="right" dataKey="profit" name="Lợi nhuận" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                          <Bar yAxisId="left" dataKey="revenue" name="Doanh thu" fill="#13315c" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                          <Bar yAxisId="right" dataKey="profit" name="Lợi nhuận" fill="#8ea3c2" radius={[4, 4, 0, 0]} maxBarSize={50} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1299,9 +1318,9 @@ export default function FinancialAnalysis() {
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
                           <Tooltip cursor={{fill: '#f8fafc'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                           <Legend iconType="circle" wrapperStyle={{fontSize: '12px', paddingTop: '20px'}} />
-                          <Bar dataKey="cfo" name="HĐ Kinh doanh" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                          <Bar dataKey="cfi" name="HĐ Đầu tư" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                          <Bar dataKey="cff" name="HĐ Tài chính" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                          <Bar dataKey="cfo" name="HĐ Kinh doanh" fill="#13315c" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                          <Bar dataKey="cfi" name="HĐ Đầu tư" fill="#8ea3c2" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                          <Bar dataKey="cff" name="HĐ Tài chính" fill="#b54708" radius={[4, 4, 0, 0]} maxBarSize={40} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1319,8 +1338,8 @@ export default function FinancialAnalysis() {
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
                           <Tooltip cursor={{fill: '#f8fafc'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                           <Legend iconType="circle" wrapperStyle={{fontSize: '12px', paddingTop: '20px'}} />
-                          <Bar dataKey="shortTerm" name="Tài sản ngắn hạn" stackId="a" fill="#6366f1" maxBarSize={60} />
-                          <Bar dataKey="longTerm" name="Tài sản dài hạn" stackId="a" fill="#a5b4fc" radius={[4, 4, 0, 0]} maxBarSize={60} />
+                          <Bar dataKey="shortTerm" name="Tài sản ngắn hạn" stackId="a" fill="#13315c" maxBarSize={60} />
+                          <Bar dataKey="longTerm" name="Tài sản dài hạn" stackId="a" fill="#8ea3c2" radius={[4, 4, 0, 0]} maxBarSize={60} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1338,8 +1357,8 @@ export default function FinancialAnalysis() {
                           <YAxis axisLine={false} tickLine={false} tick={{fill: '#64748b', fontSize: 12}} dx={-10} />
                           <Tooltip cursor={{fill: '#f8fafc'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}} />
                           <Legend iconType="circle" wrapperStyle={{fontSize: '12px', paddingTop: '20px'}} />
-                          <Bar dataKey="liabilities" name="Nợ phải trả" stackId="a" fill="#ef4444" maxBarSize={60} />
-                          <Bar dataKey="equity" name="Vốn chủ sở hữu" stackId="a" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={60} />
+                          <Bar dataKey="liabilities" name="Nợ phải trả" stackId="a" fill="#b54708" maxBarSize={60} />
+                          <Bar dataKey="equity" name="Vốn chủ sở hữu" stackId="a" fill="#067647" radius={[4, 4, 0, 0]} maxBarSize={60} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -1348,26 +1367,6 @@ export default function FinancialAnalysis() {
               </div>
             </div>
           )}
-
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mb-8">
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
-              <div className="w-10 h-10 bg-brand-100 rounded-full flex items-center justify-center shrink-0">
-                <Calculator className="w-6 h-6 text-brand-600" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-slate-900">Nhận định tự động</h3>
-                <p className="text-sm text-slate-500">Tính và viết bằng code từ số liệu đã kiểm chứng, không dùng AI. Mỗi câu đều truy được về Mã số VAS.</p>
-              </div>
-            </div>
-            <ul className="space-y-2">
-              {insights.map((it, i) => (
-                <li key={i} className="flex gap-3 text-sm text-slate-700">
-                  <span className={`shrink-0 mt-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full h-fit ${TONE_CLASS[it.tone]}`}>{it.topic}</span>
-                  <span>{it.text}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
 
           </>)}
 
