@@ -1,13 +1,10 @@
-import { BarChart3, Globe, Building2, Calculator } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 
 const navItems = [
-  { id: 'macro', label: 'Phân tích Vĩ mô', icon: Globe },
-  { id: 'industry', label: 'Phân tích Ngành', icon: Building2 },
   { id: 'financial', label: 'Phân tích Báo cáo Tài chính', icon: BarChart3 },
-  { id: 'valuation', label: 'Định giá Doanh nghiệp', icon: Calculator },
 ];
 
-export default function Sidebar({ activeTab, setActiveTab }: { activeTab: string, setActiveTab: (id: string) => void }) {
+export default function Sidebar({ activeTab = 'financial', setActiveTab }: { activeTab?: string; setActiveTab?: (id: string) => void }) {
   return (
     <div className="w-72 bg-white border-r border-slate-200 flex flex-col shrink-0">
       <div className="p-6 border-b border-slate-200">
@@ -24,7 +21,7 @@ export default function Sidebar({ activeTab, setActiveTab }: { activeTab: string
           return (
             <button
               key={item.id}
-              onClick={() => setActiveTab(item.id)}
+              onClick={() => setActiveTab?.(item.id)}
               className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-colors text-left ${
                 isActive 
                   ? 'bg-indigo-50 text-indigo-700 font-medium' 
