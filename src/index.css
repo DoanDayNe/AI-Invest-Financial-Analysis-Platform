@@ -4,4 +4,16 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Brand: one navy accent; status colours (emerald/amber/red) are used only for states. */
+  --color-brand-50: #f0f4fa;
+  --color-brand-100: #dce4f0;
+  --color-brand-200: #b9c8de;
+  --color-brand-300: #8ea3c2;
+  --color-brand-400: #5f7aa3;
+  --color-brand-500: #3a5a87;
+  --color-brand-600: #13315c;
+  --color-brand-700: #0f2a50;
+  --color-brand-800: #0b1f3a;
+  --color-brand-900: #081629;
+  --color-canvas: #f7f8fa;
 }
