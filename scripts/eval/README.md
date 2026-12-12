@@ -1,0 +1,46 @@
+# Prompt evaluation (A/B on a real report)
+
+`eval-prompts.ts` runs the app's Gemini tasks on PV GAS FY2025 (audited, consolidated) with the
+context-aware prompts in `src/finance/prompts.ts` and with the prompts on `main` before the rewrite
+(`legacy-prompts.ts`, copied verbatim). Statements come from the hand-keyed fixture, i.e. the state
+after the user has corrected the extraction; notes tasks read the full scanned PDF (68 pages).
+
+```
+GEMINI_API_KEY=... npx tsx scripts/eval/eval-prompts.ts /path/GAS_Baocaotaichinh_2025_Kiemtoan_Hopnhat.pdf scripts/eval/results
+npx tsx scripts/eval/show-unmatched.ts <analysis.md> <prompt.txt>   # list numbers not traceable to code output
+```
+
+Metrics per analysis: numbers with a unit checked against the numbers the code supplied
+(`src/finance/commentaryCheck.ts`, rounding-aware), required sections of the lens present,
+industry vocabulary, and GAS-specific known errors. Every finding below was also read by hand.
+
+## Results, 2026-12-11 (1 report, 1 run per cell: indicative, not a benchmark)
+
+| Lens | Prompt | Served by | Numbers traceable to code | Lens sections | Notes |
+|---|---|---|---|---|---|
+| Investment | legacy | gemini-3.6-flash | 71/75 | 4/7 | |
+| Investment | new, round 1 | gemini-3.6-flash | 108/111 | 7/7 | computed shares itself (74,7% current assets) |
+| Investment | new, round 2 | gemini-4-hydrogen* | 129/129 | 7/7 | |
+| Credit | legacy | gemini-3.6-flash | 86/94 | 1/7 | no collateral / repayment-capacity structure |
+| Credit | new, round 1 | gemini-3.6-flash | 88/90 | 7/7 | pledged-asset cost misread; invented "DSCR covenant norm 1.2-1.3x" |
+| Credit | new, round 2 | gemini-4-hydrogen* | 116/116 | 7/7 | pledged assets correct (319,6 bn cost, PDF p. 36) |
+
+Lens sections: the legacy prompt asked for 3 generic sections and had no credit view at all, so its low score shows the missing structure, not a model failure.
+
+\* gemini-3.6-flash returned 503 (high demand) and the gateway fell back to gemini-4-hydrogen, so
+round 2 mixes a prompt change with a model change. A same-model round 3 was blocked by the free-tier
+limit (20 requests/day/model). Profile detection (notes_facts): industry `utilities_power_gas_water`,
+ticker GAS, quoted from note 1 (PDF p. 14), with no context given.
+
+### Errors found by hand in round 1 and the prompt change that addressed them
+1. Model computed shares and percentage-point changes itself -> code now supplies current-asset
+   share, cash + short-term investments, and pp changes for every % ratio; rule 1 forbids the rest.
+2. Negative net debt read awkwardly ("tiền mặt ròng -36.795 tỷ") -> the data line explains the sign.
+3. Notes review took the cost of provisionally capitalised assets (12.679 bn) as the cost of pledged
+   assets (319,6 bn), checked on the scan (note 13, PDF p. 36), and the credit analysis repeated it
+   -> notes rule: each number must come from the sentence that describes it; PDF page numbers;
+   analysis rule 9: user-checked footnote facts win over the AI notes summary.
+4. Outside threshold ("ngưỡng cam kết thông lệ 1,2-1,3 lần") -> rule 8: no thresholds or norms that
+   are not in the data.
+
+Sample outputs: `samples/gas-2025/`.

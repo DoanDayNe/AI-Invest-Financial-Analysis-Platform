@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UploadCloud, FileText, Loader2, AlertCircle, CheckCircle2, BarChart3, Edit3, ArrowLeft, RefreshCw, FileSpreadsheet, Download, ShieldCheck, ShieldAlert, Calculator, Flag, Scale } from 'lucide-react';
-import { generate, Type } from '../lib/gemini';
+import { generate } from '../lib/gemini';
+import { checkCommentary, type CommentaryCheck } from '../finance/commentaryCheck';
+import { EXTRACTION_SCHEMA, FACTS_SCHEMA, INDUSTRIES, LENS_LABEL, SCOPE_LABEL, buildAnalysisPrompt, buildExtractPrompt, buildFactsPrompt, buildNotesPrompt, emptyContext, getIndustry, normalizeProfile, type BusinessProfile, type CompanyContext, type Lens } from '../finance/prompts';
 import { mapStatements } from '../finance/mapper';
 import { runChecks, summarizeChecks } from '../finance/checks';
 import { buildChartData, computeRatios, formatRatio } from '../finance/ratios';
 import { computeScores, type ScoreResult, type ScoreTone } from '../finance/scores';
 import { buildInsights } from '../finance/insights';
-import { AMOUNT_KEYS, AMOUNT_LABELS, FOOTNOTE_PROMPT, FOOTNOTE_SCHEMA, computeRedFlags, formatFlagValue, normalizeFacts, type FootnoteFacts } from '../finance/footnotes';
+import { AMOUNT_KEYS, AMOUNT_LABELS, computeRedFlags, formatFlagValue, normalizeFacts, type FootnoteFacts } from '../finance/footnotes';
 import type { ExtractedData } from '../finance/types';
 import { BENCHMARK_METRICS, POSITION_LABEL, SIMILAR_BAND, compareToIndustry, compareToValues, emptyBenchmark, validateBenchmark, type IndustryBenchmark } from '../finance/benchmarks';
 import committedBenchmarks from '../finance/benchmarks/industry.json';
@@ -82,6 +84,13 @@ export default function FinancialAnalysis() {
   const [draftBenchmark, setDraftBenchmark] = useState<IndustryBenchmark>(emptyBenchmark);
   const [benchmarkErrors, setBenchmarkErrors] = useState<string[]>([]);
   const [feedback, setFeedback] = useState("");
+  // Company context sent with every prompt. The user can set ticker, industry and lens before
+  // extraction; extraction and the notes fill the rest; the user confirms it before analysis.
+  const [ctx, setCtx] = useState<CompanyContext>(emptyContext);
+  /** Numbers in the AI analysis checked against the numbers the prompt supplied. */
+  const [numberCheck, setNumberCheck] = useState<CommentaryCheck | null>(null);
+  const [profile, setProfile] = useState<BusinessProfile | null>(null);
+  const [statementForm, setStatementForm] = useState<string>('corporate');
   const [activeTab, setActiveTab] = useState<TabKey>('sheet-0');
 
   // Deterministic engine: recomputed on every edit, so checks update live.
@@ -154,6 +163,8 @@ export default function FinancialAnalysis() {
       setResult(null);
       setError(null);
       setExtractedData(null);
+      setProfile(null);
+      setCtx((c) => ({ ...c, companyName: '', principalActivities: '', reportScope: 'unknown' }));
       setAppState('upload');
       setActiveTab('sheet-0');
       
@@ -165,6 +176,21 @@ export default function FinancialAnalysis() {
       reader.readAsDataURL(selectedFile);
     }
   };
+
+
+  const industryOptions = INDUSTRIES.map((i) => (
+    <option key={i.key} value={i.key}>{i.key === 'other' ? 'Chưa xác định / để AI nhận diện' : i.label}</option>
+  ));
+  const lensButtons = (
+    <div className="flex gap-2">
+      {(['investment', 'credit'] as Lens[]).map((l) => (
+        <button key={l} type="button" onClick={() => setCtx((c) => ({ ...c, lens: l }))}
+          className={`px-3 py-1.5 rounded-lg text-sm border ${ctx.lens === l ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>
+          {LENS_LABEL[l]}
+        </button>
+      ))}
+    </div>
+  );
 
   const handleExtractData = async (userFeedback: string = "") => {
     if (!file) return;
@@ -197,64 +223,15 @@ export default function FinancialAnalysis() {
         imagesToExtract = [{ inlineData: { data: base64File, mimeType: file.type } }];
       }
 
-      let prompt = `Bạn là một hệ thống trích xuất dữ liệu tài chính chính xác tuyệt đối. 
-Nhiệm vụ của bạn là đọc hình ảnh/tài liệu báo cáo tài chính và trích xuất số liệu thành bảng biểu JSON.
-Mỗi công ty có cấu trúc báo cáo riêng.
-YÊU CẦU QUAN TRỌNG:
-1. Bóc tách "companyName" (Tên công ty) và "unit" (Đơn vị tính in trên báo cáo, ví dụ "VND", "triệu VND").
-2. Hãy "clone" y hệt báo cáo tài chính trong ảnh thành mảng \`dynamicSheets\`, mỗi bảng gán \`sheetType\` là "balance_sheet", "income_statement", "cash_flow" hoặc "other".
-3. MÃ SỐ: Với MỖI dòng, ghi Mã số của dòng đó (ví dụ "110", "270", "01", "20") vào trường \`code\`. Nếu dòng không có mã số thì để chuỗi rỗng. KHÔNG đưa Mã số và cột "Thuyết minh" vào \`cells\` hay \`headers\`: \`cells\` chỉ gồm tên khoản mục rồi đến các cột số liệu, theo đúng thứ tự cột trên báo cáo (kỳ này trước, kỳ trước sau). Cột "Chỉ tiêu" chỉ chứa tên khoản mục, KHÔNG chứa công thức như (100 = 110 + 120 + 130). Ví dụ: thay vì "Tài sản ngắn hạn (100 = 110 + 120)", chỉ ghi "Tài sản ngắn hạn".
-4. PHÂN CẤP CẤU TRÚC (indentLevel): Cực kỳ quan trọng để giao diện hiển thị đúng. Gán \`indentLevel\` (0, 1, hoặc 2) dựa trên quy tắc sau:
-   - Báo cáo Kết quả Kinh doanh: CHỈ gán Cấp 0 (in đậm) cho các mốc lợi nhuận chính (VD: Doanh thu thuần, Lợi nhuận gộp, Lợi nhuận thuần từ HĐKD, Tổng LN trước thuế, Lợi nhuận sau thuế). Các khoản mục chi tiết (Doanh thu bán hàng, Giá vốn, Chi phí tài chính, Chi phí bán hàng, Chi phí quản lý...) BẮT BUỘC gán Cấp 1 hoặc 2.
-   - Bảng Cân đối kế toán: Cấp 0 cho TÀI SẢN NGẮN HẠN, DÀI HẠN, NỢ PHẢI TRẢ, VỐN CSH. Cấp 1 cho mục con (Tiền và các khoản tương đương tiền), Cấp 2 cho chi tiết (Tiền).
-   - Báo cáo Lưu chuyển Tiền tệ: CHỈ gán Cấp 0 cho 4 dòng cốt lõi: "Lưu chuyển tiền thuần từ hoạt động kinh doanh", "...từ hoạt động đầu tư", "...từ hoạt động tài chính", và BẮT BUỘC gán Cấp 0 cho dòng "Lưu chuyển tiền thuần trong năm/kỳ" để tách rời phần tổng kết cuối bảng. Các dòng thu/chi chi tiết bên trong BẮT BUỘC gán Cấp 1 hoặc 2.
-5. ĐỊNH DẠNG SỐ LIỆU TẠI DYNAMIC SHEETS: MỌI CON SỐ BẮT BUỘC PHẢI DÙNG DẤU CHẤM (.) ĐỂ PHÂN CÁCH HÀNG NGHÌN. Ví dụ: Phải xuất "9.000.000.000", tuyệt đối KHÔNG xuất "9000000000" hay "9 000 000 000". Nếu là số âm thì để trong ngoặc đơn "(9.000.000.000)". Chép đúng con số in trên báo cáo, KHÔNG tự quy đổi đơn vị.
-6. CHỈ trích xuất, KHÔNG tự tính chỉ số tài chính và KHÔNG thêm bảng nào không có trong báo cáo. Hệ thống sẽ tự tính và tự kiểm tra bằng code.`;
-
-      if (userFeedback) {
-        prompt += `\n\nCHÚ Ý! Người dùng đã phản hồi lỗi trong lần trích xuất trước: "${userFeedback}". Hãy đọc kỹ lại báo cáo và sửa sai theo phản hồi này.`;
-      }
-
-      const extractionSchema = {
-            type: Type.OBJECT,
-            properties: {
-              companyName: { type: Type.STRING, description: "Tên đầy đủ của công ty được phân tích" },
-              unit: { type: Type.STRING, description: "Đơn vị tính in trên báo cáo, ví dụ 'VND' hoặc 'triệu VND'" },
-              dynamicSheets: {
-                type: Type.ARRAY,
-                description: "Danh sách các bảng biểu lấy từ báo cáo tài chính gốc (Bỏ qua Thuyết minh).",
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    sheetName: { type: Type.STRING, description: "Tên bảng (VD: Báo cáo Kết quả Kinh doanh)" },
-                    sheetType: { type: Type.STRING, enum: ["balance_sheet", "income_statement", "cash_flow", "other"], description: "Loại báo cáo" },
-                    headers: { 
-                      type: Type.ARRAY, 
-                      items: { type: Type.STRING },
-                      description: "Dòng tiêu đề các cột (VD: ['Chỉ tiêu', 'Năm 2023', 'Năm 2022'])"
-                    },
-                    rows: {
-                      type: Type.ARRAY,
-                      description: "Các dòng dữ liệu.",
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          indentLevel: { type: Type.INTEGER, description: "Mức độ thụt lề (0: Đề mục lớn/Tổng, 1: Mục con, 2: Chi tiết)." },
-                          code: { type: Type.STRING, description: "Mã số VAS của dòng (VD: '110', '01'). Chuỗi rỗng nếu không có." },
-                          cells: { type: Type.ARRAY, items: { type: Type.STRING }, description: "Các ô trong dòng, tương ứng với headers." }
-                        },
-                        required: ["indentLevel", "code", "cells"]
-                      }
-                    }
-                  },
-                  required: ["sheetName", "sheetType", "headers", "rows"]
-                }
-              }
-            },
-            required: ["dynamicSheets"]
-          };
-
+      const prompt = buildExtractPrompt(ctx, userFeedback);
+      const extractionSchema = EXTRACTION_SCHEMA;
       const parts = [...imagesToExtract, { text: prompt }];
+      // Footnote facts + company profile read the whole file, independently of the tables, so they
+      // run in parallel with the extraction (only on the first pass, not on a user correction).
+      const factsPromise = !userFeedback && base64File
+        ? generate('notes_facts', [{ inlineData: { data: base64File, mimeType: file.type || 'application/pdf' } }, { text: buildFactsPrompt(ctx) }], FACTS_SCHEMA)
+        : null;
+      factsPromise?.catch(() => undefined); // handled below; avoids an unhandled rejection if extraction fails first
       const first = (await generate('extract', parts, extractionSchema)).text;
       let parsedResponse = JSON.parse(first || '{}');
 
@@ -281,53 +258,48 @@ YÊU CẦU QUAN TRỌNG:
         setExtractedData(parsedResponse);
 
         if (!userFeedback) {
-          const notesPromptBase = `Bạn là Chuyên gia Kiểm toán & Phân tích Tài chính cấp cao.
-Nhiệm vụ: Đọc kỹ Thuyết minh Báo cáo tài chính và trích xuất/phân tích các rủi ro trọng yếu theo 6 tiêu chí:
-1. Chi tiết các khoản mục trọng yếu (Phải thu khác, Trả trước, Hàng tồn kho, Chi phí XDCB dở dang, Dự phòng).
-2. Chính sách và phương pháp kế toán (Ghi nhận doanh thu, Thay đổi khấu hao).
-3. Giao dịch với các bên liên quan (Sân sau, Bán chịu, Cho vay, Mua tài sản giá cao).
-4. Cơ cấu nợ vay và Tài sản đảm bảo (Lãi suất, Lịch đáo hạn, Cầm cố bằng cổ phiếu hay dự án).
-5. Nghĩa vụ nợ tiềm tàng và Cam kết ngoại bảng (Kiện tụng, Bảo lãnh thanh toán).
-6. Báo cáo bộ phận (Doanh thu/Lợi nhuận theo mảng kinh doanh, Cash cow).
+          // 1) Facts + profile (already running). 2) Merge into the context. 3) Notes review with it.
+          let nextCtx: CompanyContext = {
+            ...ctx,
+            companyName: parsedResponse.companyName || ctx.companyName,
+            reportScope: ['consolidated', 'separate'].includes(parsedResponse.reportScope) ? parsedResponse.reportScope : ctx.reportScope,
+          };
+          setStatementForm(typeof parsedResponse.statementForm === 'string' ? parsedResponse.statementForm : 'corporate');
+          if (factsPromise) {
+            try {
+              const raw = JSON.parse((await factsPromise).text || '{}');
+              setFootnoteFacts(normalizeFacts(raw));
+              const prof = normalizeProfile(raw.businessProfile);
+              setProfile(prof);
+              if (prof) {
+                nextCtx = {
+                  ...nextCtx,
+                  // The user's own choice wins; the model's suggestion only fills blanks.
+                  ticker: nextCtx.ticker || prof.ticker || '',
+                  industry: nextCtx.industry !== 'other' ? nextCtx.industry : prof.industry,
+                  principalActivities: prof.principalActivities,
+                };
+              }
+            } catch (e) {
+              console.error('Footnote facts extraction failed', e);
+            }
+          }
+          setCtx(nextCtx);
 
-YÊU CẦU ĐẦU RA:
-- Trình bày dưới dạng Markdown chuyên nghiệp.
-- Nhấn mạnh (in đậm) các dấu hiệu rủi ro (Red flags).
-- Nếu không có thông tin về một tiêu chí, ghi "Không có thông tin".
-- Tuyệt đối không bịa đặt.`;
-
-          let notesContents: any;
+          let notesParts: { text?: string; inlineData?: { data: string; mimeType: string } }[];
           if (extractedNotesText) {
-            notesContents = notesPromptBase + `\n\nVĂN BẢN THUYẾT MINH:\n${extractedNotesText.substring(0, 80000)}`;
-          } else if (file.type === 'application/pdf') {
-            notesContents = [
-              { inlineData: { data: base64File, mimeType: 'application/pdf' } },
-              { text: notesPromptBase + "\n\n(Dữ liệu là file PDF đính kèm. Hãy tự tìm phần Thuyết minh để đọc và phân tích)." }
-            ];
+            notesParts = [{ text: buildNotesPrompt(nextCtx, 'text') + `\n\nVĂN BẢN THUYẾT MINH:\n${extractedNotesText.substring(0, 80000)}` }];
           } else {
-            notesContents = [
-              { inlineData: { data: base64File, mimeType: file.type } },
-              { text: notesPromptBase + "\n\n(Dữ liệu là hình ảnh đính kèm. Hãy đọc các thông tin thuyết minh nếu có trong ảnh)." }
+            notesParts = [
+              { inlineData: { data: base64File!, mimeType: file.type || 'application/pdf' } },
+              { text: buildNotesPrompt(nextCtx, file.type === 'application/pdf' ? 'pdf' : 'image') },
             ];
           }
-
-          // Footnote facts for the red-flag engine need page numbers, so the model reads the file itself.
-          const factsParts = base64File
-            ? [{ inlineData: { data: base64File, mimeType: file.type || 'application/pdf' } }, { text: FOOTNOTE_PROMPT }]
-            : null;
-          const [notesRes, factsRes] = await Promise.allSettled([
-            generate('notes', typeof notesContents === 'string' ? [{ text: notesContents }] : notesContents),
-            factsParts ? generate('notes_facts', factsParts, FOOTNOTE_SCHEMA) : Promise.reject(new Error('no file')),
-          ]);
-          if (notesRes.status === 'fulfilled') setNotesSummary(notesRes.value.text || null);
-          else console.error('Notes extraction failed', notesRes.reason);
-          if (factsRes.status === 'fulfilled') {
-            try {
-              setFootnoteFacts(normalizeFacts(JSON.parse(factsRes.value.text || '{}')));
-            } catch (e) {
-              console.error('Footnote facts were not valid JSON', e);
-            }
-          } else console.error('Footnote facts extraction failed', factsRes.reason);
+          try {
+            setNotesSummary((await generate('notes', notesParts)).text || null);
+          } catch (e) {
+            console.error('Notes extraction failed', e);
+          }
         }
 
         setAppState('verification');
@@ -351,52 +323,19 @@ YÊU CẦU ĐẦU RA:
     setError(null);
     
     try {
-      const ratioLines = ratios
-        .map((r) => `- ${r.name} (${r.formula}): ${r.values.map((v) => `${v.periodLabel}: ${formatRatio(v.value, r.unit)}`).join('; ')}`)
-        .join('\n');
-      const scoreLines = scores
-        .map((sc) => `- ${sc.name}: ${sc.blocked ? 'CHƯA TÍNH (đẳng thức kế toán không khớp)' : sc.value === null ? 'N/A (thiếu ' + sc.missing.join(', ') + ')' : sc.indicative ? formatScore(sc) + ' → CHỈ THAM KHẢO, ngưỡng chưa kiểm chứng tại Việt Nam, KHÔNG dùng để kết luận' : formatScore(sc) + ' → ' + sc.zone.label} [${sc.source}]`)
-        .join('\n');
-      const checkLines = failedChecks.length
-        ? failedChecks.map((c) => `- ${c.id} (${c.period === 'current' ? 'kỳ này' : 'kỳ trước'}): ${c.formula}; chênh lệch ${c.difference?.toLocaleString('vi-VN')}`).join('\n')
-        : '- Tất cả đẳng thức kế toán đã đối chiếu đều khớp.';
-
-      const prompt = `Bạn là một chuyên gia phân tích tài chính xuất sắc. Dưới đây là bảng số liệu tài chính của doanh nghiệp (đơn vị: ${statements.unitLabel}) đã được người dùng đối soát:
-
-\`\`\`json
-${JSON.stringify(extractedData.dynamicSheets, null, 2)}
-\`\`\`
-
-[CHỈ SỐ TÀI CHÍNH ĐÃ ĐƯỢC TÍNH BẰNG CODE - DÙNG ĐÚNG CÁC SỐ NÀY, KHÔNG TỰ TÍNH LẠI]:
-${ratioLines}
-
-[ĐIỂM TÍN DỤNG & FORENSIC ĐÃ TÍNH BẰNG CODE - KHÔNG TỰ TÍNH LẠI]:
-${scoreLines}
-
-[KẾT QUẢ KIỂM TRA ĐẲNG THỨC KẾ TOÁN: ${checkSummary.pass}/${checkSummary.run} khớp]:
-${checkLines}
-
-[MỐC CHÍNH THỨC - ${NSO.source.publisher}, ${NSO.source.title}, số liệu năm ${NSO.source.dataYear}, nhóm "${nsoSector}". Chỉ số của DN tính theo đúng định nghĩa của nguồn (lợi nhuận TRƯỚC thuế). Tổng thể là toàn bộ DN cả nước, phần lớn là DN nhỏ không niêm yết]:
-${nsoComparison.map((c) => `- ${c.name}: DN ${fmtNso(c.company, c.unit)} vs ${fmtNso(c.sector, c.unit)} → ${POSITION_LABEL[c.position]} (biểu ${c.table}, tr. ${c.page})`).join('\n')}
-
-[SO SÁNH VỚI TRUNG BÌNH NGÀNH - SỐ NGÀNH DO NGƯỜI DÙNG NHẬP TỪ NGUỒN CÔNG KHAI, CHÊNH LỆCH TÍNH BẰNG CODE]:
-${benchmarkLabel ? `${benchmarkLabel}\n` + comparison.filter((c) => c.industry !== null).map((c) => `- ${c.name}: DN ${formatRatio(c.company, c.unit)} vs ngành ${formatRatio(c.industry, c.unit)} → ${POSITION_LABEL[c.position]}`).join('\n') : '- Chưa có số liệu ngành.'}
-
-[CỜ ĐỎ TỪ THUYẾT MINH - DỮ KIỆN DO NGƯỜI DÙNG ĐÃ SOÁT, TỶ LỆ VÀ ĐÁNH GIÁ TÍNH BẰNG CODE]:
-${redFlags.length ? redFlags.map((f) => `- ${f.name}: ${formatFlagValue(f)} → ${f.label}${f.inconsistency ? ' (MÂU THUẪN: ' + f.inconsistency + ')' : ''} [${f.basis}]${f.evidence.length ? ' Nguồn: ' + f.evidence.join('; ') : ''}`).join('\n') : '- Chưa trích xuất được dữ kiện thuyết minh.'}
-
-[TÓM TẮT THUYẾT MINH RỦI RO]:
-${notesSummary ? notesSummary : 'Không có dữ liệu thuyết minh'}
-
-**NHIỆM VỤ:**
-1. Đọc và hiểu kỹ cấu trúc báo cáo (Ngân hàng, BĐS, hay Sản xuất).
-2. Phân tích sự biến động của các chỉ số tài chính cốt lõi giữa các năm, CHỈ dùng các chỉ số đã được tính sẵn ở trên. Nếu một chỉ số là N/A thì nói rõ là thiếu dữ liệu, không tự ước lượng. Nếu có đẳng thức kế toán không khớp, nêu rõ số liệu liên quan có thể chưa chính xác.
-3. Phân tích các RỦI RO tiềm ẩn từ TÓM TẮT THUYẾT MINH (Sân sau, Khấu hao, Tài sản đảm bảo, Nợ tiềm tàng). Đặc biệt ĐỐI CHIẾU số liệu ở Bảng với các rủi ro ở Thuyết minh để vạch trần bản chất.
-4. Trình bày bằng Markdown chuyên nghiệp theo cấu trúc: 
-   - TỔNG QUAN
-   - PHÂN TÍCH CHUYÊN SÂU & RỦI RO TỪ THUYẾT MINH
-   - KẾT LUẬN & ĐIỂM NHẤN ĐẦU TƯ.
-Không nhắc lại các con số khô khan thành bảng dài, đưa số liệu vào ngữ cảnh phân tích một cách mượt mà.`;
+      const prompt = buildAnalysisPrompt({
+        ctx: { ...ctx, companyName: ctx.companyName || statements.companyName },
+        fs: statements,
+        ratios,
+        scores,
+        checks,
+        insights,
+        nso: { sector: nsoSector, rows: nsoComparison, sourceLine: `${NSO.source.publisher}, ${NSO.source.title}, số liệu năm ${NSO.source.dataYear}` },
+        benchmark: { label: benchmarkLabel, rows: comparison },
+        redFlags,
+        formatFlag: formatFlagValue,
+        notesSummary,
+      });
 
       // Model and Google Search grounding are chosen server-side (server/gemini.ts).
       const analysis = await generate('analysis', [{ text: prompt }]);
@@ -404,6 +343,7 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
         ? ''
         : '\n\n---\n_Lưu ý: lần phân tích này không dùng được Google Search (hết hạn mức miễn phí), nên chỉ dựa trên số liệu báo cáo và kiến thức sẵn có của mô hình._';
       setResult((analysis.text || 'Không thể tạo phân tích.') + groundingNote);
+      setNumberCheck(analysis.text ? checkCommentary(analysis.text, prompt) : null);
       setAnalysisError(null);
       setAppState('result');
     } catch (err: any) {
@@ -625,6 +565,23 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             </div>
           </div>
 
+
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-slate-700">Mã chứng khoán (không bắt buộc)</span>
+              <input value={ctx.ticker} onChange={(e) => setCtx((c) => ({ ...c, ticker: e.target.value.toUpperCase() }))} placeholder="VD: GAS" className="border border-slate-300 rounded-md px-2 py-1.5" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-medium text-slate-700">Ngành</span>
+              <select value={ctx.industry} onChange={(e) => setCtx((c) => ({ ...c, industry: e.target.value as CompanyContext['industry'] }))} className="border border-slate-300 rounded-md px-2 py-1.5 bg-white">{industryOptions}</select>
+            </label>
+            <div className="flex flex-col gap-1">
+              <span className="font-medium text-slate-700">Mục đích phân tích</span>
+              {lensButtons}
+            </div>
+            <p className="md:col-span-3 text-xs text-slate-500">Thông tin này được đưa vào mọi câu lệnh gửi AI để AI hiểu doanh nghiệp, ngành và người đọc. Bỏ trống thì AI tự nhận diện từ thuyết minh, bạn xác nhận lại ở bước sau.</p>
+          </div>
+
           {file && (
             <div className="mt-6 flex items-center justify-between p-4 bg-indigo-50/50 rounded-xl border border-indigo-100">
               <div className="flex items-center gap-4">
@@ -672,6 +629,44 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
             >
               <Download className="w-4 h-4" /> Xuất File Excel
             </button>
+          </div>
+
+
+          {/* Company context, confirmed by the user before the analysis prompt is built */}
+          <div className="mb-6 p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 text-sm">
+            <p className="font-semibold text-indigo-900 mb-3">Hồ sơ doanh nghiệp gửi kèm câu lệnh AI (hãy kiểm tra trước khi phân tích)</p>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className="text-slate-600">Tên doanh nghiệp</span>
+                <input value={ctx.companyName} onChange={(e) => setCtx((c) => ({ ...c, companyName: e.target.value }))} className="border border-slate-300 rounded-md px-2 py-1.5 bg-white" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-slate-600">Mã chứng khoán</span>
+                <input value={ctx.ticker} onChange={(e) => setCtx((c) => ({ ...c, ticker: e.target.value.toUpperCase() }))} className="border border-slate-300 rounded-md px-2 py-1.5 bg-white" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-slate-600">Loại báo cáo</span>
+                <select value={ctx.reportScope} onChange={(e) => setCtx((c) => ({ ...c, reportScope: e.target.value as CompanyContext['reportScope'] }))} className="border border-slate-300 rounded-md px-2 py-1.5 bg-white">
+                  {(['consolidated', 'separate', 'unknown'] as const).map((k) => <option key={k} value={k}>{SCOPE_LABEL[k]}</option>)}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className="text-slate-600">Ngành</span>
+                <select value={ctx.industry} onChange={(e) => setCtx((c) => ({ ...c, industry: e.target.value as CompanyContext['industry'] }))} className="border border-slate-300 rounded-md px-2 py-1.5 bg-white">{industryOptions}</select>
+              </label>
+              <div className="flex flex-col gap-1 md:col-span-2">
+                <span className="text-slate-600">Mục đích phân tích</span>
+                {lensButtons}
+              </div>
+            </div>
+            {profile && (
+              <p className="mt-3 text-xs text-slate-600">
+                AI gợi ý ngành <b>{getIndustry(profile.industry).label}</b> từ thuyết minh{profile.page ? ` (tr. ${profile.page})` : ''}: “{profile.principalActivities || profile.quote}”
+              </p>
+            )}
+            {(statementForm !== 'corporate' || getIndustry(ctx.industry).unsupported) && (
+              <p className="mt-2 text-xs text-red-700">Báo cáo này có vẻ không theo mẫu doanh nghiệp B01-DN (Thông tư 200/202). Mã số dòng của ngân hàng, chứng khoán, bảo hiểm khác mẫu này nên chỉ số và kiểm tra đẳng thức có thể sai.</p>
+            )}
           </div>
 
           {/* Accounting identity summary (computed in code) */}
@@ -1363,7 +1358,17 @@ Không nhắc lại các con số khô khan thành bảng dài, đưa số liệ
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-slate-900">Phân tích định tính (AI)</h3>
-                  <p className="text-sm text-slate-500">Do Gemini viết dựa trên số liệu, chỉ số và điểm đã tính bằng code; là nhận định tham khảo, chưa được kiểm chứng bằng code.</p>
+                  <p className="text-sm text-slate-500">Do Gemini viết dựa trên số liệu, chỉ số và điểm đã tính bằng code ({LENS_LABEL[ctx.lens].toLowerCase()}, ngành {getIndustry(ctx.industry).label.toLowerCase()}); là nhận định tham khảo.</p>
+                  {numberCheck && numberCheck.checked > 0 && (
+                    <div className={`mt-2 text-xs rounded-md px-3 py-2 ${numberCheck.unmatched.length ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>
+                      Kiểm chứng bằng code: {numberCheck.matched}/{numberCheck.checked} con số có đơn vị trong bài khớp với số liệu hệ thống đã cung cấp.
+                      {numberCheck.unmatched.length > 0 && (
+                        <ul className="mt-1 list-disc pl-5">
+                          {numberCheck.unmatched.slice(0, 8).map((u, i) => <li key={i}><b>{u.text}</b> không truy được nguồn: “…{u.context}…”</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="prose prose-slate prose-indigo max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:leading-relaxed prose-a:text-indigo-600 hover:prose-a:text-indigo-700 prose-li:marker:text-indigo-500">
