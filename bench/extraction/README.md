@@ -44,23 +44,25 @@ npx tsx bench/extraction/summarize.ts                   # Markdown table of ever
 ```
 The harness calls `server/gemini.ts` directly, so it uses the same task settings, model order and fallback as the deployed app. `--self-check` repeats the app's re-read on a failed identity. `--model` overrides `GEMINI_MODEL`. `--dry-run` prints the prompt for each report without calling the API. The baseline prompt is frozen in `prompts/v0-main.ts` (main@9bac831).
 
-## Results (2026-12-11 to 12)
-Model order as in the app (gemini-3.6-flash, thinking low, falling back to gemini-4-hydrogen), app self-check on, free key. Raw scores: `results/*.jsonl`; regenerate the table with `npx tsx bench/extraction/summarize.ts`.
+## Results (2026-12-11 to 13)
+Model order as in the app (gemini-3.6-flash, thinking low, falling back to gemini-4-hydrogen), app self-check on, free key. Each prompt: 6 reports x 3 runs. Raw scores: `results/*.jsonl`; regenerate the table with `npx tsx bench/extraction/summarize.ts`.
 
 | Prompt | Runs | Cells scored | Correct on first reading | Correct after self-check | Runs with no wrong cell (first reading) | Silent errors |
 |---|---|---|---|---|---|---|
-| v0-main (prompt on main) | 18 (6 reports x 3) | 4,518 | 4,475 (99.05%) | **4,515 (99.93%)** | 15/18 | 0 |
-| v1-context (PR #13, company + industry context, dash rule) | 6 (6 reports x 1) | 1,506 | 1,506 (100%) | **1,506 (100%)** | 6/6 | 0 |
+| v0-main (prompt on main@9bac831) | 18 | 4,518 | 4,475 (99.05%) | **4,515 (99.93%)** | 15/18 | 0 |
+| v1-context (PR #13 @5cffb6e: company + industry context, dash rule) | 18 | 4,518 | 4,516 (99.96%) | **4,518 (100%)** | 17/18 | 0 |
 
-v1 has one run per report so far (free-key limit of 20 requests per model per day, shared with the prompt thread); runs 2 and 3 are scheduled. One clean run per report is not yet enough to say v1 is better than v0, because v0 was also clean on 15 of 18 runs.
+The v1 extraction prompt measured here is identical to the one now on main (later commits to `src/finance/prompts.ts` changed only the notes and analysis prompts).
+
+How to read the A/B: v1 removed the two error types v0 left behind on MWG (the dash-column shift and the dropped BS 242), and its only first-reading miss (MWG run 1 dropped both CF 02 cells) was caught by CF-08 and fixed by the re-read. The difference is 3 cells out of 4,518 on 6 reports, so it supports "v1 is at least as accurate" rather than a large improvement; both prompts are near the ceiling on these reports.
 
 Per report, v0-main after self-check: DGC, FPT, GAS, HPG and VNM 100% on all 3 runs; MWG 99.57% (687/690).
 
-The three v0 cells that stayed wrong after self-check, all MWG:
+The three v0 cells that stayed wrong after self-check, all MWG (v1 had none):
 - **Run 0, BS 417:** this year is a dash, last year is 2,458,384,629. The model moved last year's amount into this year's column. This led to the dash rule in v1 (PR #13).
 - **Run 2, BS 242 current:** amount left out (BS 240 does not add up, so the check flags it).
 - On the first reading, GAS run 0 had one wrong cell and MWG run 0 (read by the fallback model after a rate limit) left out 40 prior-year cells. In both cases an identity check failed and the self-check re-read fixed them.
 
-**Engine false alarms (not reading errors):** in every MWG and VNM run, identity checks fail even when all 1,506 cells are correct. Causes: MWG prints expenses in parentheses and uses CF 28; VNM prints duplicate CF codes 02/05 and uses CF 62. These false alarms also trigger an unneeded self-check re-read, which spends one extra request each time. Fixing the engine is the next PR.
+**Engine false alarms (not reading errors):** in every MWG and VNM run, identity checks fail even when every cell is read correctly. Causes: MWG prints expenses in parentheses and uses CF 28; VNM prints duplicate CF codes 02/05 and uses CF 62. These false alarms also trigger an unneeded self-check re-read, which spends one extra request each time. Fixing the engine is the next PR.
 
-Latency: median 45 s per report (range 31 to 245 s) on the free key.
+Latency: median 45 s per report for both prompts (v0 range 31 to 245 s, v1 33 to 93 s) on the free key.
