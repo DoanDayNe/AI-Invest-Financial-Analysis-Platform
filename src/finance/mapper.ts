@@ -85,7 +85,15 @@ function mapSheet(
       return;
     }
     if (items[code]) {
-      warnings.push(`"${sheet.sheetName}": code ${code} appears more than once; the first row is used.`);
+      // Some reports list several sub-lines under one code (VNM FY2025 prints two cash flow lines
+      // under 02 "Khấu hao" / "Phân bổ lợi thế thương mại" and two under 05). VAS adds lines that
+      // share a code, so the amounts are summed. A row whose amounts equal the first row's is a
+      // repeat (e.g. profit after tax "mang sang" carried to the next page) and is ignored.
+      const prev = items[code];
+      const vals = valueCols.map((c) => parseVNNumber(row.cells[c]));
+      if (vals.every((v, i) => v === prev.values[i])) return;
+      prev.values = prev.values.map((v, i) => (v === null && vals[i] === null ? null : (v ?? 0) + (vals[i] ?? 0)));
+      warnings.push(`"${sheet.sheetName}": code ${code} appears more than once; the amounts are added.`);
       return;
     }
     items[code] = {
@@ -125,6 +133,30 @@ function detectCashFlowMethod(cf?: Statement): CashFlowMethod {
   return 'unknown';
 }
 
+/**
+ * Income statement lines that form B02-DN (Circular 200/2014, Appendix 2) prints as positive costs:
+ * 02 revenue deductions, 11 COGS, 22 finance expenses (23 of which interest), 25 selling,
+ * 26 G&A, 32 other expenses, 51 current tax, 52 deferred tax (positive = expense).
+ */
+export const IS_EXPENSE_CODES = ['02', '11', '22', '23', '25', '26', '32', '51', '52'];
+
+/**
+ * Some auditors' layouts print every expense in parentheses (MWG FY2025: COGS "(124.926...)",
+ * deferred tax income "161.114..." without parentheses). Cost of goods sold is never negative under
+ * B02-DN, so a negative line 11 identifies this layout; the cost lines are then sign-flipped to the
+ * form's convention. Profit lines (10, 20, 30, 40, 50, 60) and 24 (share of associates' profit)
+ * are signed results in both layouts and are left as printed. Returns true when it flipped.
+ */
+function normalizeExpenseSigns(is?: Statement): boolean {
+  const cogs = is?.items['11']?.values.filter((v): v is number => v !== null) ?? [];
+  if (!is || cogs.length === 0 || !cogs.every((v) => v <= 0) || !cogs.some((v) => v < 0)) return false;
+  for (const code of IS_EXPENSE_CODES) {
+    const item = is.items[code];
+    if (item) item.values = item.values.map((v) => (v === null ? null : -v));
+  }
+  return true;
+}
+
 export function mapStatements(data: ExtractedData | null | undefined): FinancialStatements {
   const warnings: string[] = [];
   const result: FinancialStatements = {
@@ -156,5 +188,8 @@ export function mapStatements(data: ExtractedData | null | undefined): Financial
   }
 
   result.cashFlowMethod = detectCashFlowMethod(result.cashFlow);
+  if (normalizeExpenseSigns(result.incomeStatement)) {
+    warnings.push('Income statement prints expenses in parentheses; cost lines were turned positive (B02-DN convention) before checks and ratios.');
+  }
   return result;
 }
