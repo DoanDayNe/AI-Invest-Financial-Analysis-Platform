@@ -61,6 +61,6 @@ The three v0 cells that stayed wrong after self-check, all MWG:
 - **Run 2, BS 242 current:** amount left out (BS 240 does not add up, so the check flags it).
 - On the first reading, GAS run 0 had one wrong cell and MWG run 0 (read by the fallback model after a rate limit) left out 40 prior-year cells. In both cases an identity check failed and the self-check re-read fixed them.
 
-**Engine false alarms (not reading errors):** in every MWG and VNM run, identity checks fail even when all 1,506 cells are correct. Causes: MWG prints expenses in parentheses and uses CF 28; VNM prints duplicate CF codes 02/05 and uses CF 62. These false alarms also trigger an unneeded self-check re-read, which spends one extra request each time. Fixing the engine is the next PR.
+**Engine false alarms (not reading errors):** in every MWG and VNM run, identity checks fail even when all 1,506 cells are correct. Causes: MWG prints expenses in parentheses and uses CF 28; VNM prints duplicate CF codes 02/05 and uses CF 62. These false alarms also trigger an unneeded self-check re-read, which spends one extra request each time. Fixed in the engine-layout PR: the mapper now flips parenthesized expenses, sums duplicate codes, and CF-30/CF-70 include codes 28/62 as optional terms. The ground-truth workarounds (`presentation`, `extra_identities`) stay so the set also validates against older engines.
 
 Latency: median 45 s per report (range 31 to 245 s) on the free key.

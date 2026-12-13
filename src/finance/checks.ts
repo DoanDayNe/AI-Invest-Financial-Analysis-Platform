@@ -22,6 +22,8 @@ interface Ref {
 
 interface Term extends Ref {
   sign: 1 | -1;
+  /** A code outside the standard form that some reports add; not reported as "assumed zero" when absent. */
+  optional?: boolean;
 }
 
 interface Identity {
@@ -60,6 +62,7 @@ export interface CheckResult {
 }
 
 const t = (stmt: StmtKey, code: string, sign: 1 | -1 = 1, period?: PeriodKey): Term => ({ stmt, code, sign, period });
+const opt = (stmt: StmtKey, code: string): Term => ({ stmt, code, sign: 1, optional: true });
 const r = (stmt: StmtKey, code: string, period?: PeriodKey): Ref => ({ stmt, code, period });
 
 export const IDENTITIES: Identity[] = [
@@ -137,13 +140,15 @@ export const IDENTITIES: Identity[] = [
   { id: 'CF-20D', description: 'Lưu chuyển tiền thuần từ HĐKD (trực tiếp)', target: r('cf', '20'),
     terms: ['01', '02', '03', '04', '05', '06', '07'].map((c) => t('cf', c)), requiresMethod: 'direct', detail: true },
   { id: 'CF-30', description: 'Lưu chuyển tiền thuần từ hoạt động đầu tư', target: r('cf', '30'),
-    terms: ['21', '22', '23', '24', '25', '26', '27'].map((c) => t('cf', c)), detail: true },
+    // 28: MWG FY2025 adds "Tiền chi lợi ích cổ đông không kiểm soát" inside investing activities.
+    terms: [...['21', '22', '23', '24', '25', '26', '27'].map((c) => t('cf', c)), opt('cf', '28')], detail: true },
   { id: 'CF-40', description: 'Lưu chuyển tiền thuần từ hoạt động tài chính', target: r('cf', '40'),
     terms: ['31', '32', '33', '34', '35', '36'].map((c) => t('cf', c)), detail: true },
   { id: 'CF-50', description: 'Lưu chuyển tiền thuần = HĐKD + HĐĐT + HĐTC', target: r('cf', '50'),
     terms: [t('cf', '20'), t('cf', '30'), t('cf', '40')] },
   { id: 'CF-70', description: 'Tiền cuối kỳ = lưu chuyển thuần + tiền đầu kỳ + chênh lệch tỷ giá', target: r('cf', '70'),
-    terms: [t('cf', '50'), t('cf', '60'), t('cf', '61')] },
+    // 62: VNM FY2025 adds "Chênh lệch quy đổi tiền tệ" (translation of foreign subsidiaries) before 70.
+    terms: [t('cf', '50'), t('cf', '60'), t('cf', '61'), opt('cf', '62')] },
 
   // Links between statements
   { id: 'X-CASH-END', description: 'Tiền cuối kỳ (LCTT) = Tiền và tương đương tiền (CĐKT)', target: r('cf', '70'),
@@ -168,7 +173,9 @@ function readValue(fs: FinancialStatements, ref: Ref, period: PeriodKey): number
 
 export function formatFormula(id: Identity): string {
   const show = (x: Ref) => `${STMT_LABEL[x.stmt]} ${x.code}${x.period === 'prior' ? ' (đầu kỳ)' : ''}`;
-  const rhs = id.terms.map((x, i) => `${i === 0 ? (x.sign < 0 ? '−' : '') : x.sign < 0 ? ' − ' : ' + '}${show(x)}`).join('');
+  const rhs = id.terms
+    .map((x, i) => `${i === 0 ? (x.sign < 0 ? '−' : '') : x.sign < 0 ? ' − ' : ' + '}${show(x)}${x.optional ? ' (nếu có)' : ''}`)
+    .join('');
   return `${show(id.target)} = ${rhs}`;
 }
 
@@ -240,7 +247,7 @@ export function runChecks(fs: FinancialStatements): CheckResult[] {
         if (typeof v === 'number') {
           computed += term.sign * v;
           found++;
-        } else {
+        } else if (!term.optional) {
           assumedZero.push(`${STMT_LABEL[term.stmt]} ${term.code}`);
         }
       }
