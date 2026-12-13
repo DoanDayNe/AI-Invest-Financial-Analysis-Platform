@@ -84,6 +84,12 @@ describe('numbers in the analysis prompt come from code', () => {
     expect(table).toContain(`${(ch * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
   });
 
+  it('supplies total borrowings and simple free cash flow so the model does not add them up', () => {
+    const fcf = v('CF', '20').current + v('CF', '21').current;
+    expect(p).toContain(`Dòng tiền tự do đơn giản (LCTT 20 + LCTT 21, tức CFO trừ chi mua sắm TSCĐ): ${fmtBn(fcf, 1)}`);
+    expect(p).toContain(`Tổng nợ vay (320 + 338): ${fmtBn(v('BS', '320').current + v('BS', '338').current, 1)}`);
+  });
+
   it('reports all identities passing for the real report', () => {
     expect(p).toMatch(/\[ĐẲNG THỨC KẾ TOÁN: 79\/79 khớp\]/);
   });

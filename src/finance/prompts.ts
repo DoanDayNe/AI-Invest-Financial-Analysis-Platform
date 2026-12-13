@@ -363,6 +363,14 @@ export function structureLines(fs: FinancialStatements): string[] {
   const cash = bs?.['110']?.values[0] ?? null;
   const st = bs?.['120']?.values[0] ?? null;
   if (cash !== null && st !== null) out.push(`- Tiền và đầu tư tài chính ngắn hạn (110 + 120): ${fmtBn(cash + st, fs.unitMultiplier)}`);
+  const loanST = bs?.['320']?.values[0] ?? null;
+  const loanLT = bs?.['338']?.values[0] ?? null;
+  if (loanST !== null || loanLT !== null) out.push(`- Tổng nợ vay (320 + 338): ${fmtBn((loanST ?? 0) + (loanLT ?? 0), fs.unitMultiplier)}`);
+  // Free cash flow = CFO (CF 20) minus capex (CF 21, printed negative), the usual simple definition
+  // (CFA Institute, Financial Reporting and Analysis: FCFF approximated as CFO - capex before interest adjustments).
+  const cfo = fs.cashFlow?.items['20']?.values[0] ?? null;
+  const capex = fs.cashFlow?.items['21']?.values[0] ?? null;
+  if (cfo !== null && capex !== null) out.push(`- Dòng tiền tự do đơn giản (LCTT 20 + LCTT 21, tức CFO trừ chi mua sắm TSCĐ): ${fmtBn(cfo + capex, fs.unitMultiplier)}`);
   share('25', '10', 'Chi phí bán hàng / Doanh thu thuần (25/10)', is);
   share('26', '10', 'Chi phí QLDN / Doanh thu thuần (26/10)', is);
   return out;

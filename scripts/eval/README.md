@@ -70,4 +70,21 @@ Read by hand:
   bad debts and frozen deposits, and the result page counts numbers that come only from the AI notes
   separately, telling the user to check them against the report. Not yet re-measured (quota).
 
-Sample outputs: `samples/gas-2025/` (`r3-*` = round 3).
+## Round 4, 2026-12-13: re-measure of the verbatim-quote rule (gemini-3.6-flash)
+
+New prompts re-run (notes + analysis); legacy outputs reused from round 3 (same model).
+
+| Lens | Prompt | Numbers checked | Code | AI notes | Untraceable | Sections | Pledged-asset figure |
+|---|---|---|---|---|---|---|---|
+| Investment | new | 90 | 80 | 10 | 0 | 7/7 | 33.400.501.839 VND, correct |
+| Credit | new | 71 | 55 | 15 | 1 | 7/7 | 33,4 bn VND, correct |
+
+- Both notes summaries now quote the PDF p. 36 sentence verbatim, with cost 319.639.035.653 VND
+  and carrying amount 33.400.501.839 VND, and both analyses carry the correct figure. The rounds 1
+  and 3 misread did not recur.
+- The credit view added up two numbers itself: total borrowings (1.440 + 1.532 = 2.972 bn) and free
+  cash flow ("hơn 10.700 tỷ", i.e. CFO 13.040 - capex 2.315). The checker flagged one of them as
+  untraceable. Fix: the prompt now supplies total borrowings (BS 320 + 338) and a simple free cash
+  flow (CF 20 + CF 21) computed in code. Not re-measured.
+
+Sample outputs: `samples/gas-2025/` (`r3-*` = round 3, `r4-*` = round 4).
